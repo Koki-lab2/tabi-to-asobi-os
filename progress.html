@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base target="_blank">
+<title>tabi to asobi進捗</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f6f6f4;
+    --card: #ffffff;
+    --text: #1f1f1f;
+    --sub: #52514e;
+    --faint: #898781;
+    --line: #e3e2dc;
+    --grid: #ecebe6;
+    --chip: #f1f1ee;
+    --hover: #f7f7f4;
+    --accent: #2a78d6;
+    --accent-ink: #1c5cab;
+    --btn: #e8eef7;
+    --btn-text: #1a4f8b;
+    --btn-hover: #dae4f3;
+    /* 達成率のメーター: 塗り＝青、下地＝同じ青の明るい段 */
+    --meter: #2a78d6;
+    --meter-track: #e3eefb;
+    --phase-fill: #cde2fb;
+    /* タスクの状態（順序がある4段階なので、青の濃淡。未着手は下地の灰色） */
+    --st-todo: #dcdbd4;
+    --st-doing: #86b6ef;
+    --st-review: #3987e5;
+    --st-done: #1c5cab;
+    /* 状態の旗（色だけに頼らず、必ずアイコンと文字を添える） */
+    --good: #0ca30c;
+    --good-ink: #006300;
+    --good-bg: #e7f4e7;
+    --warning: #fab219;
+    --warning-ink: #7a5200;
+    --warning-bg: #fdf3dc;
+    --critical: #d03b3b;
+    --critical-ink: #b02a2a;
+    --critical-bg: #fbe9e9;
+    --neutral-bg: #efeeea;
+    /* メンバーの色（並び順で固定） */
+    --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100;
+    --c5: #e87ba4; --c6: #008300; --c7: #4a3aa7; --c8: #e34948;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 1px 1px rgba(0,0,0,.03);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0f0f0e;
+      --card: #1a1a19;
+      --text: #f1f1ee;
+      --sub: #c3c2b7;
+      --faint: #898781;
+      --line: #2e2e2b;
+      --grid: #262624;
+      --chip: #262624;
+      --hover: #212120;
+      --accent: #5598e7;
+      --accent-ink: #86b6ef;
+      --btn: #1f2b3b;
+      --btn-text: #aecbfa;
+      --btn-hover: #273851;
+      --meter: #3987e5;
+      --meter-track: #1b2a3e;
+      --phase-fill: #1f3a5e;
+      --st-todo: #3a3a37;
+      --st-doing: #1c5cab;
+      --st-review: #3987e5;
+      --st-done: #86b6ef;
+      --good: #0ca30c;
+      --good-ink: #4cc24c;
+      --good-bg: #16301a;
+      --warning: #fab219;
+      --warning-ink: #fbc54f;
+      --warning-bg: #352b13;
+      --critical: #e06060;
+      --critical-ink: #f08a8a;
+      --critical-bg: #3a1c1c;
+      --neutral-bg: #262624;
+      --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500;
+      --c5: #d55181; --c6: #008300; --c7: #9085e9; --c8: #e66767;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font: 14px/1.65 "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", system-ui, sans-serif;
+  }
+  a { color: var(--accent-ink); }
+  button { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ---------- ヘッダー ---------- */
+  header {
+    position: sticky; top: 0; z-index: 5;
+    background: var(--card); border-bottom: 1px solid var(--line);
+  }
+  .bar { max-width: 1280px; margin: 0 auto; padding: 10px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+  header h1 { margin: 0; font-size: 17px; font-weight: 600; }
+  .status { margin-left: auto; color: var(--faint); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+  .status.busy::before { background: var(--warning); }
+  .status.error::before { background: var(--critical); }
+  nav.tabs { flex-basis: 100%; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin: 4px -8px 0; }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: none; border: 0; background: none; cursor: pointer;
+    padding: 8px 12px 9px; color: var(--sub); border-bottom: 2px solid transparent;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.on { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .tab .cnt { background: var(--accent); color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; line-height: 17px; font-weight: 600; }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 24px 64px; }
+  .empty { color: var(--sub); padding: 40px 0; text-align: center; }
+  .notice { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; color: var(--sub); }
+  .notice b { color: var(--text); }
+  .fatal { max-width: 560px; margin: 80px auto; text-align: center; color: var(--sub); }
+
+  /* ---------- 共通の部品 ---------- */
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 16px 18px; }
+  .panel + .panel { margin-top: 16px; }
+  .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 12px; }
+  .panel-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .panel-head .hint { color: var(--faint); font-size: 12px; }
+  .panel-head .right { margin-left: auto; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 12px; border-radius: 8px; border: 0; cursor: pointer;
+    background: var(--btn); color: var(--btn-text); font-size: 13px; text-decoration: none; white-space: nowrap;
+  }
+  .btn:hover { background: var(--btn-hover); }
+  .btn.primary { background: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.ghost { background: none; color: var(--sub); }
+  .btn.ghost:hover { background: var(--chip); }
+  .btn.danger { background: none; color: var(--critical-ink); }
+  .btn.danger:hover { background: var(--critical-bg); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  svg.icon { width: 14px; height: 14px; flex: none; }
+
+  .avatar {
+    width: 24px; height: 24px; border-radius: 50%; flex: none;
+    display: inline-grid; place-items: center; font-size: 12px; font-weight: 600; line-height: 1;
+    background: var(--chip); color: var(--sub);
+  }
+  .avatar.sm { width: 20px; height: 20px; font-size: 11px; }
+  .who { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+  .who .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 8px 1px 6px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap;
+    background: var(--neutral-bg); color: var(--sub);
+  }
+  .badge.good { background: var(--good-bg); color: var(--good-ink); }
+  .badge.warning { background: var(--warning-bg); color: var(--warning-ink); }
+  .badge.critical { background: var(--critical-bg); color: var(--critical-ink); }
+  .badge svg { width: 13px; height: 13px; }
+
+  .meter { position: relative; height: 10px; border-radius: 5px; background: var(--meter-track); }
+  .meter > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--meter); min-width: 0; }
+  .meter.warning > i { background: var(--warning); }
+  .meter.critical > i { background: var(--critical); }
+  .meter.muted > i { background: var(--faint); }
+  .meter > s { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 1px; }
+  .meter.sm { height: 6px; border-radius: 3px; }
+  .meter.sm > i { border-radius: 3px; }
+
+  .delta { font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .delta.up { color: var(--good-ink); }
+  .delta.flat { color: var(--faint); font-weight: 500; }
+  .delta.down { color: var(--critical-ink); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--sub); font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .sw.tick { width: 2px; height: 12px; border-radius: 1px; background: var(--text); }
+
+  .st-todo { background: var(--st-todo); }
+  .st-doing { background: var(--st-doing); }
+  .st-review { background: var(--st-review); }
+  .st-done { background: var(--st-done); }
+
+  /* ---------- 全体 ---------- */
+  .kpis { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .kpi {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+    padding: 14px 16px; text-align: left; display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  }
+  button.kpi { cursor: pointer; }
+  button.kpi:hover { background: var(--hover); }
+  .k-label { color: var(--sub); font-size: 12.5px; display: flex; align-items: center; gap: 6px; }
+  .k-value { font-size: 30px; font-weight: 600; line-height: 1.2; }
+  .k-value small { font-size: 14px; font-weight: 500; color: var(--sub); margin-left: 2px; }
+  .kpi.hero .k-value { font-size: 48px; line-height: 1.05; }
+  .k-sub { color: var(--faint); font-size: 12px; }
+  .kpi.hero .meter { margin: 8px 0 4px; }
+  .k-flag { width: 16px; height: 16px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; }
+  .k-flag svg { width: 11px; height: 11px; }
+  .k-flag.critical { background: var(--critical); }
+  .k-flag.warning { background: var(--warning); color: #3a2800; }
+  .k-flag.good { background: var(--good); }
+
+  .overview { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+  .side { position: sticky; top: 96px; }
+
+  .proj-list { display: grid; }
+  .proj-row {
+    display: grid; gap: 6px; width: 100%; text-align: left; cursor: pointer;
+    background: none; border: 0; border-top: 1px solid var(--grid); padding: 12px 6px 14px;
+  }
+  .proj-row:first-child { border-top: 0; }
+  .proj-row:hover { background: var(--hover); }
+  .pr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .pr-name { font-size: 15px; font-weight: 600; }
+  .pr-meta { margin-left: auto; color: var(--sub); font-size: 12.5px; display: inline-flex; flex-wrap: wrap; gap: 2px 12px; }
+  .pr-bar { display: grid; grid-template-columns: minmax(0, 1fr) 54px 54px; align-items: center; gap: 10px; }
+  .pr-num { font-size: 20px; font-weight: 600; text-align: right; line-height: 1; }
+  .pr-num small { font-size: 12px; color: var(--sub); font-weight: 500; }
+  .pipeline { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+  .ph {
+    position: relative; display: inline-flex; align-items: center; gap: 6px;
+    padding: 1px 9px; border-radius: 6px; font-size: 12px; color: var(--sub);
+    background: linear-gradient(90deg, var(--phase-fill) var(--p), var(--chip) var(--p));
+    border: 1px solid transparent;
+  }
+  .ph b { font-weight: 600; color: var(--text); }
+  .ph.cur { border-color: var(--accent); color: var(--text); }
+  .ph.empty { background: var(--chip); color: var(--faint); }
+  .ph svg { width: 12px; height: 12px; color: var(--accent-ink); }
+  .ph-arrow { color: var(--faint); font-size: 11px; align-self: center; }
+
+  .mem-grid { display: grid; grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) repeat(4, 68px); column-gap: 12px; }
+  .mem-grid .h { color: var(--faint); font-size: 11.5px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .mem-grid .h.r, .mem-grid .r { text-align: right; }
+  .mem-row { display: contents; cursor: pointer; }
+  .mem-row > * { padding: 10px 0; border-bottom: 1px solid var(--grid); align-self: stretch; display: flex; align-items: center; }
+  .mem-row > .r { justify-content: flex-end; }
+  .mem-row:hover > * { background: var(--hover); }
+  .mem-row .loadcell { flex-direction: column; align-items: stretch; justify-content: center; gap: 3px; }
+  .stack { display: flex; gap: 2px; height: 14px; min-width: 4px; }
+  .stack i { display: block; height: 100%; min-width: 3px; }
+  .stack i:first-child { border-radius: 4px 0 0 4px; }
+  .stack i:last-child { border-radius: 0 4px 4px 0; }
+  .stack i:only-child { border-radius: 4px; }
+  .stack-note { color: var(--faint); font-size: 11.5px; }
+  .flagnum { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+  .flagnum.critical { color: var(--critical-ink); }
+  .flagnum.warning { color: var(--warning-ink); }
+  .flagnum.good { color: var(--good-ink); }
+  .flagnum svg { width: 13px; height: 13px; }
+  .zero { color: var(--faint); }
+
+  .feed-day { color: var(--faint); font-size: 12px; font-weight: 600; margin: 12px 0 4px; }
+  .feed-day:first-child { margin-top: 0; }
+  .feed { list-style: none; margin: 0; padding: 0; }
+  .feed li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; padding: 6px 0; font-size: 13px; line-height: 1.55; }
+  .feed .fi { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); color: var(--sub); margin-top: 1px; }
+  .feed .fi svg { width: 12px; height: 12px; }
+  .feed .fi.good { background: var(--good-bg); color: var(--good-ink); }
+  .feed .fi.accent { background: var(--btn); color: var(--btn-text); }
+  .feed .ft b { font-weight: 600; }
+  .feed .fm { color: var(--faint); font-size: 11.5px; }
+  .feed .task-link { cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  .feed .task-link:hover { text-decoration-color: currentColor; }
+
+  /* ---------- プロジェクト ---------- */
+  .picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 16px; }
+  .pick {
+    border: 1px solid var(--line); background: var(--card); border-radius: 18px; padding: 4px 12px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px; font-size: 13px;
+  }
+  .pick:hover { background: var(--hover); }
+  .pick.on { border-color: var(--accent); background: var(--btn); color: var(--btn-text); font-weight: 600; }
+  .pick .pp { color: var(--faint); font-weight: 500; font-size: 12px; }
+  .pick.dim { color: var(--faint); }
+  .picker .btn:last-child { margin-left: auto; }
+
+  .ph-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; }
+  .ph-head h2 { margin: 0; font-size: 20px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .ph-meta { color: var(--sub); font-size: 13px; display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; }
+  .ph-memo { color: var(--sub); font-size: 13px; margin-top: 6px; white-space: pre-line; }
+  .big-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-top: 14px; }
+  .big-bar .meter { height: 14px; border-radius: 7px; }
+  .big-bar .meter > i { border-radius: 7px; }
+  .big-bar .pr-num { font-size: 28px; }
+
+  .phase { margin-top: 18px; }
+  .phase-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 2px 8px; border-bottom: 1px solid var(--line); }
+  .phase-head .idx { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); color: var(--sub); font-size: 12px; font-weight: 600; }
+  .phase-head .idx.done { background: var(--st-done); color: #fff; }
+  .phase-head h3 { margin: 0; font-size: 14.5px; font-weight: 600; }
+  .phase-head .meter { width: 120px; }
+  .phase-head .pc { color: var(--sub); font-size: 12.5px; }
+  .phase-head .btn { margin-left: auto; }
+
+  /* ---------- タスク行 ---------- */
+  .tasks { display: grid; }
+  .task {
+    display: grid; grid-template-columns: 84px minmax(0, 1fr) 132px 112px 110px; gap: 4px 12px; align-items: center;
+    padding: 9px 6px; border-bottom: 1px solid var(--grid); cursor: pointer;
+  }
+  .task:hover { background: var(--hover); }
+  .task .t-title { font-weight: 500; overflow-wrap: anywhere; }
+  .task.is-done .t-title { color: var(--sub); }
+  .task .t-sub { color: var(--faint); font-size: 12px; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+  .task .t-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+  .task .t-due { font-size: 12.5px; color: var(--sub); line-height: 1.4; }
+  .task .t-due small { display: block; font-size: 11.5px; }
+  .task .t-due.over { color: var(--critical-ink); font-weight: 600; }
+  .task .t-prog { display: grid; grid-template-columns: minmax(0, 1fr) 34px; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); text-align: right; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; justify-self: start;
+    font-size: 12px; font-weight: 600; color: var(--sub); white-space: nowrap;
+  }
+  .pill i { width: 10px; height: 10px; border-radius: 3px; }
+  .src { display: inline-flex; align-items: center; gap: 3px; }
+  .src svg { width: 11px; height: 11px; }
+
+  .quick { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+  .seg button { border: 0; background: none; padding: 4px 10px; cursor: pointer; font-size: 12.5px; color: var(--sub); display: inline-flex; align-items: center; gap: 6px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button:hover { background: var(--hover); }
+  .seg button.on { background: var(--btn); color: var(--btn-text); font-weight: 600; }
+  .seg button i { width: 9px; height: 9px; border-radius: 2px; }
+
+  .group-title { display: flex; align-items: center; gap: 8px; margin: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--sub); }
+  .group-title:first-child { margin-top: 0; }
+  .group-title .n { background: var(--chip); border-radius: 9px; padding: 0 7px; font-weight: 500; font-size: 12px; }
+  .group-title.critical { color: var(--critical-ink); }
+
+  .mem-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 20px; align-items: center; }
+  .mem-summary .who { font-size: 17px; font-weight: 600; }
+  .mem-summary .avatar { width: 36px; height: 36px; font-size: 15px; }
+  .mem-stats { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  .mem-stats div { display: flex; flex-direction: column; }
+  .mem-stats span { color: var(--faint); font-size: 12px; }
+  .mem-stats b { font-size: 20px; font-weight: 600; line-height: 1.3; }
+
+  /* ---------- 議事録から ---------- */
+  .mtg { margin-bottom: 14px; }
+  .mtg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 4px; }
+  .mtg-head b { font-size: 14.5px; }
+  .mtg-head span { color: var(--faint); font-size: 12.5px; }
+  .cand { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 6px 14px; align-items: start; padding: 10px 2px; border-top: 1px solid var(--grid); }
+  .cand .owner { font-size: 13px; }
+  .cand .owner .raw { color: var(--faint); font-size: 11.5px; display: block; margin-top: 2px; }
+  .cand .owner .unk { color: var(--warning-ink); }
+  .cand .txt { white-space: pre-line; overflow-wrap: anywhere; }
+  .cand .txt b { font-weight: 600; }
+  .cand .acts { display: flex; gap: 6px; }
+
+  /* ---------- ダイアログ ---------- */
+  dialog {
+    border: 0; border-radius: 14px; padding: 0; width: min(560px, calc(100vw - 32px));
+    background: var(--card); color: var(--text); box-shadow: 0 12px 40px rgba(0,0,0,.25);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  .dlg { padding: 18px 20px 16px; display: grid; gap: 12px; max-height: calc(100vh - 48px); overflow-y: auto; }
+  .dlg h3 { margin: 0; font-size: 16px; }
+  .dlg .from { color: var(--faint); font-size: 12px; margin-top: -8px; }
+  .dlg label, .dlg .field { display: grid; gap: 4px; font-size: 12.5px; color: var(--sub); }
+  .dlg input, .dlg select, .dlg textarea {
+    width: 100%; font: inherit; font-size: 14px; color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--card);
+  }
+  .dlg input:focus, .dlg select:focus, .dlg textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .dlg .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .dlg .seg button { padding: 6px 12px; font-size: 13px; }
+  .dlg .foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .dlg .foot .sp { flex: 1; }
+  .dlg .err { color: var(--critical-ink); font-size: 13px; }
+  .dlg .note { color: var(--faint); font-size: 12px; }
+  .phase-edit { display: grid; gap: 6px; }
+  .phase-edit .pe { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+  .phase-edit .pe span { color: var(--faint); font-size: 12px; text-align: center; }
+  .phase-edit .pe .ops { display: flex; }
+  .phase-edit .pe .ops button { border: 0; background: none; cursor: pointer; color: var(--sub); width: 28px; height: 30px; border-radius: 6px; }
+  .phase-edit .pe .ops button:hover { background: var(--chip); }
+  .tmpl { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .list-dlg { padding: 18px 20px 16px; max-height: calc(100vh - 48px); overflow-y: auto; }
+  .list-dlg h3 { margin: 0 0 8px; font-size: 16px; }
+  .list-dlg .task { grid-template-columns: 84px minmax(0, 1fr) 120px 104px; }
+  .list-dlg .task .t-prog { display: none; }
+
+  .tip {
+    position: fixed; z-index: 20; pointer-events: none; max-width: 260px;
+    background: var(--text); color: var(--card); font-size: 12px; line-height: 1.5;
+    padding: 6px 9px; border-radius: 6px; white-space: pre-line;
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30;
+    background: var(--text); color: var(--card); border-radius: 8px; padding: 8px 14px; font-size: 13px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .toast button { border: 0; background: none; color: var(--meter-track); font-weight: 600; cursor: pointer; padding: 2px 4px; text-decoration: underline; text-underline-offset: 3px; }
+
+  /* ---------- 複数担当 ---------- */
+  .whos { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+  .whos .stackav { display: inline-flex; flex: none; }
+  .whos .stackav .avatar { box-shadow: 0 0 0 2px var(--card); }
+  .whos .stackav .avatar + .avatar { margin-left: -6px; }
+  .whos .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;
+    border: 1px solid var(--line); border-radius: 16px; padding: 3px 10px 3px 4px; font-size: 13px; color: var(--text); background: var(--card);
+  }
+  .chip input { position: absolute; opacity: 0; pointer-events: none; }
+  .chip:hover { background: var(--hover); }
+  .chip.on { border-color: var(--accent); background: var(--btn); color: var(--btn-text); font-weight: 600; }
+  .chip:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* ---------- 一括選択 ---------- */
+  .task.selectable { grid-template-columns: 22px 84px minmax(0, 1fr) 150px 112px 110px; }
+  .task.selected { background: var(--btn); }
+  .task.selected:hover { background: var(--btn-hover); }
+  .t-sel, .g-sel { display: grid; place-items: center; align-self: stretch; cursor: pointer; margin: -9px -6px; padding: 0 6px; }
+  .t-sel input, .g-sel input, .phase-head .g-sel input { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--accent); }
+  .phase-head .g-sel, .group-title .g-sel { margin: 0; padding: 0; }
+  .selbar {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 25;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; max-width: calc(100vw - 24px);
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.18);
+  }
+  .selbar b { font-size: 13px; white-space: nowrap; }
+  .selbar .lbl { color: var(--faint); font-size: 12px; }
+  body.has-sel main { padding-bottom: 120px; }
+
+  /* ---------- ガントチャート ---------- */
+  .g-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+  .g-ctrl .sp { flex: 1; }
+  .g-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); position: relative; }
+  .gantt { --lab: 250px; position: relative; min-width: 100%; }
+  .g-row { display: grid; grid-template-columns: var(--lab) var(--w); min-height: 34px; border-bottom: 1px solid var(--grid); }
+  .g-row:last-child { border-bottom: 0; }
+  .g-lab {
+    position: sticky; left: 0; z-index: 2; background: var(--card); border-right: 1px solid var(--line);
+    display: flex; align-items: center; gap: 6px; padding: 4px 10px; min-width: 0; font-size: 13px;
+  }
+  .g-lab .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-lab.clickable { cursor: pointer; }
+  .g-lab.clickable:hover .nm { text-decoration: underline; text-underline-offset: 3px; }
+  .g-proj .g-lab { font-weight: 600; font-size: 13.5px; background: var(--hover); }
+  .g-proj .g-track { background-color: var(--hover); }
+  .g-phase .g-lab { padding-left: 22px; color: var(--sub); font-size: 12.5px; }
+  .g-task .g-lab { padding-left: 34px; }
+  .g-task.is-done .g-lab .nm { color: var(--sub); }
+  .g-track { position: relative; }
+  .g-track.weekends { background-image: repeating-linear-gradient(90deg, transparent 0 calc(var(--day) * 5), var(--grid) calc(var(--day) * 5) calc(var(--day) * 7)); background-position-x: var(--wk); }
+  .g-head { position: sticky; top: 0; z-index: 3; }
+  .g-head .g-lab, .g-head .g-track { background: var(--card); border-bottom: 1px solid var(--line); }
+  .g-head .g-lab { color: var(--faint); font-size: 12px; align-items: flex-end; padding-bottom: 6px; }
+  .g-scale { position: relative; height: 44px; }
+  .g-scale span { position: absolute; font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; }
+  .g-scale .m { top: 3px; padding-left: 6px; border-left: 1px solid var(--line); height: 40px; font-weight: 600; color: var(--text); }
+  .g-scale .d { top: 24px; text-align: center; color: var(--faint); }
+  .g-scale .d.we { color: var(--critical-ink); opacity: .7; }
+  .g-scale .d.today { color: #fff; background: var(--critical); border-radius: 4px; font-weight: 600; opacity: 1; }
+  .g-bar {
+    position: absolute; top: 8px; height: 18px; border-radius: 5px; cursor: pointer; overflow: hidden;
+    background: color-mix(in srgb, var(--c) 28%, var(--card)); border: 1px solid var(--c);
+  }
+  .g-bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--c); }
+  .g-bar > em { position: relative; font-style: normal; font-size: 11px; line-height: 16px; padding: 0 6px; color: var(--text); white-space: nowrap; font-weight: 600; }
+  .g-bar:hover { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--c); }
+  .g-bar.inferred { border-style: dashed; }
+  .g-bar.over { --c: var(--critical) !important; }
+  .g-proj .g-bar { top: 10px; height: 14px; --c: var(--text); }
+  .g-phase .g-bar { top: 11px; height: 12px; --c: var(--faint); border-radius: 3px; }
+  .g-dot { position: absolute; top: 10px; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg); border-radius: 3px; background: var(--card); border: 2px dashed var(--c); cursor: pointer; }
+  .g-today { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--critical); z-index: 1; pointer-events: none; opacity: .8; }
+  .g-empty { padding: 40px; text-align: center; color: var(--sub); }
+
+  /* ホバーで出る詳細カード */
+  .hc {
+    position: fixed; z-index: 40; pointer-events: none; width: 300px; max-width: calc(100vw - 16px);
+    background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.2); padding: 12px 14px; font-size: 12.5px; line-height: 1.55;
+  }
+  .hc h4 { margin: 0 0 2px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+  .hc .path { color: var(--faint); font-size: 11.5px; margin-bottom: 8px; }
+  .hc dl { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 5px 8px; margin: 0; }
+  .hc dt { color: var(--faint); }
+  .hc dd { margin: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .hc .meter { flex: 1; min-width: 80px; }
+  .hc .memo { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--grid); color: var(--sub); white-space: pre-line; overflow-wrap: anywhere; }
+  .hc .flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .hc .hint { margin-top: 8px; color: var(--faint); font-size: 11px; }
+
+  /* 削除したプロジェクト */
+  .trash-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 2px; border-top: 1px solid var(--grid); }
+  .trash-row small { color: var(--faint); display: block; }
+  footer { max-width: 1280px; margin: 0 auto; padding: 0 24px 32px; color: var(--faint); font-size: 12px; }
+
+  @media (max-width: 1080px) {
+    .overview { grid-template-columns: 1fr; }
+    .side { position: static; }
+  }
+  @media (max-width: 860px) {
+    .gantt { --lab: 150px; }
+    .task.selectable { grid-template-columns: 22px 76px minmax(0, 1fr); }
+    .task.selectable .t-who, .task.selectable .t-due, .task.selectable .t-prog { grid-column: 3; }
+    .kpis { grid-template-columns: 1fr 1fr; }
+    .kpi.hero { grid-column: 1 / -1; }
+    .mem-grid { grid-template-columns: minmax(0, 1fr) repeat(4, 56px); grid-auto-flow: row dense; } /* 数字を名前と同じ行に詰める */
+    .mem-grid .h.load { display: none; }
+    .mem-row .loadcell { grid-column: 1 / -1; order: 0; padding-top: 0; }
+    .mem-row .namecell, .mem-row > .r { border-bottom: 0; padding-bottom: 4px; }
+    .task, .list-dlg .task { grid-template-columns: 76px minmax(0, 1fr); }
+    .task .t-who, .task .t-due, .task .t-prog { grid-column: 2; }
+    .task .t-prog { max-width: 200px; }
+    .cand { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .bar, main, footer { padding-left: 16px; padding-right: 16px; }
+    .panel { padding: 14px 12px; }
+    .mem-grid { grid-template-columns: minmax(0, 1fr) repeat(4, 44px); column-gap: 6px; }
+    .mem-grid .h { font-size: 10.5px; }
+    .dlg .row2 { grid-template-columns: 1fr; }
+    .pr-meta { margin-left: 0; }
+  }
+</style>
+<meta name="robots" content="noindex,nofollow">
+<script src="config.js"></script>
+<script>window.OS_MAP = {"apiVersion": "version", "apiLoad": "load", "apiSaveTask": "saveTask", "apiDeleteTask": "deleteTask", "apiSaveProject": "saveProject", "apiUpdateTasks": "updateTasks", "apiDeleteProject": "deleteProject", "apiRestoreProject": "restoreProject", "apiMinutes": "minutes", "apiMinutesAction": "minutesAction"};</script>
+<script src="os.js"></script>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1 id="title">tabi to asobi進捗</h1>
+    <div class="status busy" id="status">読み込み中…</div>
+    <nav class="tabs" id="tabs"></nav>
+  </div>
+</header>
+<main id="app"><div class="empty">読み込み中…</div></main>
+<footer id="foot"></footer>
+<dialog id="dlg"></dialog>
+<div class="tip" id="tip" hidden></div>
+<div class="toast" id="toast" hidden></div>
+<div class="selbar" id="selbar" hidden></div>
+<div class="hc" id="hc" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 設定 ================= */
+  const STATUSES = ['未着手', '進行中', '確認待ち', '完了'];
+  const ST_CLASS = { '未着手': 'st-todo', '進行中': 'st-doing', '確認待ち': 'st-review', '完了': 'st-done' };
+  const PROGRESS_STEPS = [10, 30, 50, 80]; // 進行中のときに選べる進み具合
+  const STALL_DAYS = 7;   // 進行中・確認待ちのまま、この日数更新がなければ「止まっている」
+  const BEHIND_PT = 15;   // 期間の経過率より、これだけ達成率が低ければ「遅れ気味」
+  const WEEK_MS = 7 * 864e5;
+  const POLL_MS = 30000;
+  const TEMPLATES = {
+    '動画制作': ['企画', '撮影', '編集', '確認・修正', '公開'],
+    'イベント': ['企画', '手配', '告知', '当日', '振り返り'],
+    '汎用': ['準備', '実行', '確認', '完了報告'],
+  };
+  const VIEWS = [['overview', '全体'], ['projects', 'プロジェクト'], ['gantt', 'ガントチャート'], ['members', 'メンバー'], ['mine', 'わたしのタスク'], ['archive', 'アーカイブ'], ['minutes', '議事録から']];
+  const GANTT_SCALES = [['day', '日', 30], ['week', '週', 12], ['month', '月', 4]]; // 1日あたりの幅（px）
+  const UNDO_MS = 10000; // 「元に戻す」を出しておく時間
+
+  const ICON = {
+    check: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    alert: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v7M12 17.5v.5"/></svg>',
+    tri: '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5L22 20.5H2z"/><path d="M12 10v4.5M12 17v.3" stroke="var(--card)" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    pause: '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg>',
+    clock: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+    plus: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    up: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg>',
+    swap: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
+    trash: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>',
+    mic: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/></svg>',
+    edit: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  };
+  // メンバーの丸に乗せる文字色（色の明るさで白か墨を選ぶ）
+  const AVATAR_INK = ['#fff', '#fff', '#0b0b0b', '#0b0b0b', '#0b0b0b', '#fff', '#fff', '#fff'];
+
+  /* ================= 状態 ================= */
+  const S = {
+    raw: null, D: null,
+    view: 'overview', projectId: '', memberEmail: '',
+    minutes: null, minutesLoading: false,
+    saving: false,
+    sel: new Set(), lastSel: '',              // 一括変更で選んでいるタスク
+    gantt: { projectId: '', scale: 'day', scroll: null },
+  };
+
+  /* ================= Apps Script 呼び出し ================= */
+  function call(name, ...args) {
+    return new Promise((resolve, reject) => {
+      if (window.google && google.script && google.script.run) {
+        google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[name](...args);
+      } else {
+        Promise.resolve().then(() => window.__PREVIEW__[name](...args)).then(resolve, reject);
+      }
+    });
+  }
+  const errText = e => String((e && e.message) || e).replace(/^Error:\s*/, '').replace(/^Exception:\s*/, '');
+
+  /* ================= 小道具 ================= */
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const byOrder = (a, b) => (Number(a.order) || 0) - (Number(b.order) || 0);
+  const round = v => Math.round(v);
+
+  const ymdFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const mdFmt = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', weekday: 'short' });
+  const hmFmt = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const ymd = d => ymdFmt.format(d);
+  const dateOf = s => new Date(`${s}T00:00:00+09:00`);
+  function md(s) { // '2026-10-20' または ISO → '10/20(火)'
+    const d = s.length === 10 ? dateOf(s) : new Date(s);
+    const p = Object.fromEntries(mdFmt.formatToParts(d).map(x => [x.type, x.value]));
+    return `${p.month}/${p.day}(${p.weekday})`;
+  }
+  const dayDiff = (a, b) => Math.round((dateOf(b) - dateOf(a)) / 864e5);
+  function ago(iso) {
+    if (!iso) return '';
+    const m = (Date.now() - new Date(iso)) / 6e4;
+    if (m < 1) return 'たった今';
+    if (m < 60) return `${Math.floor(m)}分前`;
+    if (m < 1440) return `${Math.floor(m / 60)}時間前`;
+    return `${Math.floor(m / 1440)}日前`;
+  }
+  function dueText(due, today) {
+    if (!due) return '期限なし';
+    const n = dayDiff(today, due);
+    if (n < 0) return `${md(due)}（${-n}日超過）`;
+    if (n === 0) return `${md(due)}（今日まで）`;
+    return `${md(due)}（あと${n}日）`;
+  }
+  function taskDue(t, today) {
+    if (!t.due) return '期限なし';
+    if (t.status === '完了') return md(t.due);
+    const n = dayDiff(today, t.due);
+    return `${md(t.due)}<small>${n < 0 ? `${-n}日超過` : n === 0 ? '今日まで' : `あと${n}日`}</small>`;
+  }
+  const deltaHtml = v => {
+    const n = round(v);
+    if (n > 0) return `<span class="delta up" data-tip="7日前からあったタスクが、この7日で進んだ分">+${n}pt</span>`;
+    if (n < 0) return `<span class="delta down" data-tip="7日前からあったタスクの達成率の変化">${n}pt</span>`;
+    return '<span class="delta flat" data-tip="この7日の変化なし">±0</span>';
+  };
+
+  /** タスクの進捗（%）。サーバーの progressOf_ と同じ規則 */
+  function progressOf(t) {
+    if (t.status === '完了') return 100;
+    if (t.status === '確認待ち') return 90;
+    if (t.status === '進行中') return clamp(Number(t.progress) || 10, 10, 80);
+    return 0;
+  }
+
+  /* ================= データの組み立て ================= */
+  function derive(raw) {
+    const today = ymd(new Date());
+    const t0 = new Date(Date.now() - WEEK_MS).toISOString();
+    const members = raw.members.map((m, i) => Object.assign({}, m, { idx: i }));
+    const memberBy = {};
+    members.forEach(m => { memberBy[m.email] = m; });
+    const phases = raw.phases.slice().sort(byOrder);
+    const phaseBy = {};
+    phases.forEach(f => { phaseBy[f.id] = f; });
+    const projects = raw.projects.slice().sort(byOrder);
+    const projectBy = {};
+    projects.forEach(p => { projectBy[p.id] = p; });
+    // 削除したプロジェクトのタスクの履歴は、集計と動きの一覧から外す（削除・復元の記録そのものは残す）
+    const trashed = {};
+    (raw.trash || []).forEach(x => { if (x.projectId && !projectBy[x.projectId]) trashed[x.projectId] = true; });
+    const hist = raw.history.filter(h => !trashed[h.projectId] || !h.taskId).sort((a, b) => a.at.localeCompare(b.at));
+    const histByTask = {};
+    hist.forEach(h => { (histByTask[h.taskId] = histByTask[h.taskId] || []).push(h); });
+
+    const tasks = raw.tasks.map(t => {
+      const prog = progressOf(t);
+      const isNew = !!t.createdAt && t.createdAt >= t0;
+      let prog0 = null; // 7日前の時点の進捗（その後に作られたタスクは null）
+      if (!isNew) {
+        const first = (histByTask[t.id] || []).find(h => h.at >= t0 && h.progFrom !== '');
+        prog0 = first ? Number(first.progFrom) : prog;
+      }
+      const idleDays = t.updatedAt ? Math.floor((Date.now() - new Date(t.updatedAt)) / 864e5) : 0;
+      return Object.assign({}, t, {
+        prog, prog0, idleDays,
+        assignees: splitEmails(t.assignee),
+        overdue: !!t.due && t.due < today && t.status !== '完了',
+        stalled: (t.status === '進行中' || t.status === '確認待ち') && idleDays >= STALL_DAYS,
+      });
+    });
+    const taskBy = {};
+    tasks.forEach(t => { taskBy[t.id] = t; });
+
+    const D = { raw, today, t0, members, memberBy, phases, phaseBy, projects, projectBy, tasks, taskBy, hist };
+    D.stats = {};
+    projects.forEach(p => { D.stats[p.id] = projectStats(p, D); });
+    // 100%になったプロジェクト（状態を「完了」にしたものも）は、自動でアーカイブに移して一覧から外す。
+    // タスクを未完了に戻したり新しく足したりして100%を下回れば、元の一覧に戻る
+    D.archived = {};
+    projects.forEach(p => { const st = D.stats[p.id]; if (p.state === '完了' || (st.tasks.length && st.progress >= 100)) D.archived[p.id] = true; });
+    D.isArchived = p => !!D.archived[p.id];
+    D.active = projects.filter(p => !D.archived[p.id]);
+    D.isLive = t => { const p = projectBy[t.projectId]; return !!p && !D.archived[p.id]; };
+    return D;
+  }
+
+  function projectStats(p, D) {
+    const ts = D.tasks.filter(t => t.projectId === p.id);
+    const progress = avg(ts.map(t => t.prog));
+    const old = ts.filter(t => t.prog0 !== null);
+    const delta = old.length ? avg(old.map(t => t.prog)) - avg(old.map(t => t.prog0)) : 0;
+    const known = {};
+    const phases = D.phases.filter(f => f.projectId === p.id).map(f => {
+      known[f.id] = true;
+      const ft = ts.filter(t => t.phaseId === f.id);
+      return Object.assign({}, f, {
+        tasks: ft, progress: ft.length ? avg(ft.map(t => t.prog)) : null,
+        done: ft.filter(t => t.status === '完了').length,
+      });
+    });
+    const orphans = ts.filter(t => !known[t.phaseId]);
+    if (orphans.length) phases.push({ id: '', name: '工程なし', tasks: orphans, progress: avg(orphans.map(t => t.prog)), done: orphans.filter(t => t.status === '完了').length });
+    const current = phases.find(f => f.progress !== null && f.progress < 100);
+    let expected = null;
+    if (p.start && p.due && p.due > p.start) expected = clamp(dayDiff(p.start, D.today) / dayDiff(p.start, p.due), 0, 1) * 100;
+    let outlook;
+    if (p.state === '完了') outlook = { key: 'done', cls: 'good', label: '完了', icon: 'check' };
+    else if (p.state === '保留') outlook = { key: 'hold', cls: '', label: '保留中', icon: 'pause' };
+    else if (ts.length && progress >= 100) outlook = { key: 'ok', cls: 'good', label: 'すべて完了', icon: 'check' };
+    else if (!p.due) outlook = { key: 'none', cls: '', label: '期限未設定', icon: 'clock' };
+    else if (p.due < D.today) outlook = { key: 'late', cls: 'critical', label: '期限超過', icon: 'alert' };
+    else if (expected !== null && progress < expected - BEHIND_PT) outlook = { key: 'behind', cls: 'warning', label: '遅れ気味', icon: 'tri' };
+    else outlook = { key: 'ok', cls: 'good', label: '順調', icon: 'check' };
+    return {
+      tasks: ts, progress, delta, phases, current, expected, outlook,
+      overdue: ts.filter(t => t.overdue).length, stalled: ts.filter(t => t.stalled).length,
+    };
+  }
+
+  /** 担当欄（カンマ区切り）→ メールの配列 */
+  const splitEmails = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+  /** email のタスクか（'' は担当なしのタスク） */
+  const assignedTo = (t, email) => (email ? t.assignees.indexOf(email) >= 0 : !t.assignees.length);
+
+  function memberStats(email, D) {
+    const ts = D.tasks.filter(t => assignedTo(t, email) && D.isLive(t));
+    const count = {};
+    STATUSES.forEach(s => { count[s] = ts.filter(t => t.status === s).length; });
+    const doneIds = {};
+    D.hist.forEach(h => {
+      if (h.at >= D.t0 && h.kind === '状態' && h.to === '完了') {
+        const t = D.taskBy[h.taskId];
+        if (t ? assignedTo(t, email) : h.by === email) doneIds[h.taskId] = true;
+      }
+    });
+    return {
+      tasks: ts, count, total: ts.length,
+      open: ts.length - count['完了'],
+      progress: avg(ts.map(t => t.prog)),
+      overdue: ts.filter(t => t.overdue).length,
+      stalled: ts.filter(t => t.stalled).length,
+      done7: Object.keys(doneIds).length,
+    };
+  }
+
+  function nameOf(email) {
+    if (!email) return '未割り当て';
+    const m = S.D.memberBy[email];
+    return m ? m.name : email.split('@')[0];
+  }
+  function avatar(email, sm) {
+    const m = email && S.D.memberBy[email];
+    const label = email ? [...nameOf(email)][0] : '？';
+    const style = m && m.idx < 8 ? ` style="background:var(--c${m.idx + 1});color:${AVATAR_INK[m.idx]}"` : '';
+    return `<span class="avatar${sm ? ' sm' : ''}"${style}>${esc(label)}</span>`;
+  }
+  const who = (email, sm) => `<span class="who">${avatar(email, sm)}<span class="nm">${esc(nameOf(email))}</span></span>`;
+  /** 複数担当: 丸を重ねて、名前は「山田・佐藤」のように並べる */
+  function whos(list, sm) {
+    if (list.length <= 1) return who(list[0] || '', sm);
+    const names = list.map(nameOf).join('・');
+    return `<span class="whos" data-tip="${esc(names)}"><span class="stackav">${list.slice(0, 3).map(e => avatar(e, sm)).join('')}</span><span class="nm">${esc(names)}</span></span>`;
+  }
+  const namesOf = v => { const l = splitEmails(v); return l.length ? l.map(nameOf).join('・') : '未割り当て'; };
+  const badge = o => `<span class="badge ${o.cls}">${ICON[o.icon]}${esc(o.label)}</span>`;
+  function meter(progress, opts) {
+    const o = opts || {};
+    const tick = o.expected != null ? `<s style="left:${o.expected.toFixed(1)}%"></s>` : '';
+    const tip = o.tip ? ` data-tip="${esc(o.tip)}"` : '';
+    return `<div class="meter ${o.cls || ''} ${o.sm ? 'sm' : ''}"${tip}><i style="width:${progress.toFixed(1)}%"></i>${tick}</div>`;
+  }
+  const meterCls = key => ({ behind: 'warning', late: 'critical', hold: 'muted' }[key] || '');
+
+  /* ================= 描画 ================= */
+  function render() {
+    const D = S.D;
+    document.getElementById('title').textContent = D.raw.title;
+    document.title = D.raw.title;
+    renderTabs();
+    const app = document.getElementById('app');
+    const views = { overview: viewOverview, projects: viewProjects, gantt: viewGantt, archive: viewArchive, members: viewMembers, mine: viewMine, minutes: viewMinutes };
+    const oldWrap = document.querySelector('.g-wrap');
+    if (oldWrap) S.gantt.scroll = oldWrap.scrollLeft; // 自動更新で描き直してもスクロール位置を保つ
+    Array.from(S.sel).forEach(id => { if (!D.taskBy[id]) S.sel.delete(id); }); // 消えたタスクは選択から外す
+    app.innerHTML = views[S.view]();
+    afterGantt();
+    renderSelbar();
+    const me = D.memberBy[D.raw.me];
+    document.getElementById('foot').innerHTML =
+      `ログイン中: ${esc(D.raw.me)}${me ? `（${esc(me.name)}・${esc(me.role || 'メンバー')}）` : ''}　` +
+      (D.raw.ledgerUrl // 台帳へのリンクは持ち主にだけ届く
+        ? `メンバーの追加や名前の変更は <a href="${esc(D.raw.ledgerUrl)}">進捗台帳</a> の「メンバー」シートで行います。`
+        : 'メンバーの追加や名前の変更は管理者に依頼してください。');
+  }
+
+  function renderTabs() {
+    const n = S.minutes && S.minutes.available ? S.minutes.items.length : 0;
+    document.getElementById('tabs').innerHTML = VIEWS
+      .filter(([k]) => k !== 'minutes' || S.D.raw.minutesEnabled)
+      .map(([k, label]) => `<button class="tab${S.view === k ? ' on' : ''}" data-view="${k}">${label}${k === 'minutes' && n ? `<span class="cnt">${n}</span>` : ''}</button>`)
+      .join('');
+  }
+
+  /* ---------- 全体 ---------- */
+  function viewOverview() {
+    const D = S.D;
+    const liveProjects = D.active.filter(p => p.state === '進行中');
+    const liveTasks = D.tasks.filter(t => { const p = D.projectBy[t.projectId]; return p && p.state === '進行中' && !D.isArchived(p); });
+    const overall = avg(liveTasks.map(t => t.prog));
+    const old = liveTasks.filter(t => t.prog0 !== null);
+    const overallDelta = old.length ? avg(old.map(t => t.prog)) - avg(old.map(t => t.prog0)) : 0;
+    const week = D.hist.filter(h => h.at >= D.t0);
+    const done7 = new Set(week.filter(h => h.kind === '状態' && h.to === '完了').map(h => h.taskId)).size;
+    const added7 = new Set(week.filter(h => h.kind === '追加').map(h => h.taskId)).size;
+    const overdue = D.tasks.filter(t => t.overdue && D.isLive(t));
+    const stalled = D.tasks.filter(t => t.stalled && D.isLive(t));
+
+    if (!D.projects.length) {
+      return `<div class="panel empty">まだプロジェクトがありません。<br><br><button class="btn primary" data-act="new-project">${ICON.plus}プロジェクトを作る</button></div>`;
+    }
+
+    const kpis = `
+      <section class="kpis">
+        <div class="kpi hero">
+          <div class="k-label">全体の達成率</div>
+          <div class="k-value">${round(overall)}<small>%</small></div>
+          ${meter(overall, { tip: `進行中 ${liveProjects.length}プロジェクト・タスク ${liveTasks.length}件の平均` })}
+          <div class="k-sub">進行中 ${liveProjects.length}プロジェクト・タスク ${liveTasks.length}件　この7日 ${deltaHtml(overallDelta)}</div>
+        </div>
+        <button class="kpi" data-act="list" data-list="done7">
+          <div class="k-label"><span class="k-flag good">${ICON.check}</span>この7日で完了</div>
+          <div class="k-value">${done7}<small>件</small></div>
+          <div class="k-sub">新しく追加 ${added7}件</div>
+        </button>
+        <button class="kpi" data-act="list" data-list="overdue">
+          <div class="k-label"><span class="k-flag critical">${ICON.alert}</span>期限切れ</div>
+          <div class="k-value">${overdue.length}<small>件</small></div>
+          <div class="k-sub">期限を過ぎて完了していないタスク</div>
+        </button>
+        <button class="kpi" data-act="list" data-list="stalled">
+          <div class="k-label"><span class="k-flag warning">${ICON.pause}</span>止まっている</div>
+          <div class="k-value">${stalled.length}<small>件</small></div>
+          <div class="k-sub">進行中のまま${STALL_DAYS}日以上更新なし</div>
+        </button>
+      </section>`;
+
+    const shown = D.active;
+    const doneCount = D.projects.length - D.active.length;
+    const projRows = shown.map(p => projectRow(p)).join('') || '<div class="empty">表示するプロジェクトがありません</div>';
+
+    const memRows = D.members.map(m => Object.assign({ email: m.email }, memberStats(m.email, D)));
+    const unassigned = D.tasks.filter(t => !t.assignees.length && D.isLive(t));
+    if (unassigned.length) memRows.push(Object.assign({ email: '' }, memberStats('', D)));
+    const maxTotal = Math.max(1, ...memRows.map(r => r.total));
+
+    return `${kpis}
+      <div class="overview">
+        <div>
+          <section class="panel">
+            <div class="panel-head">
+              <h2>プロジェクトごとの達成率</h2>
+              <div class="legend"><span><i class="sw" style="background:var(--meter)"></i>達成率</span><span><i class="sw tick"></i>今日時点の目安（期間の経過率）</span></div>
+              ${archiveLink(doneCount, ' right')}
+            </div>
+            <div class="proj-list">${projRows}</div>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <h2>人ごとの負荷と進み具合</h2>
+              <div class="legend">${STATUSES.slice().reverse().map(s => `<span><i class="sw ${ST_CLASS[s]}"></i>${s}</span>`).join('')}</div>
+            </div>
+            <div class="mem-grid">
+              <div class="h">メンバー</div><div class="h load">担当タスク（完了しているプロジェクトを除く）</div>
+              <div class="h r">抱えている</div><div class="h r">7日で完了</div><div class="h r">期限切れ</div><div class="h r">止まり</div>
+              ${memRows.map(r => memberRow(r, maxTotal)).join('')}
+            </div>
+          </section>
+        </div>
+        <aside class="side panel">
+          <div class="panel-head"><h2>この7日間の動き</h2></div>
+          ${feedHtml()}
+        </aside>
+      </div>`;
+  }
+
+  function projectRow(p, extra) {
+    const D = S.D;
+    const st = D.stats[p.id];
+    const tip = `達成率 ${round(st.progress)}%（タスク ${st.tasks.length}件の平均）` +
+      (st.expected != null ? `\n今日時点の目安 ${round(st.expected)}%（${md(p.start)}〜${md(p.due)} の経過率）` : '');
+    const flags = [
+      st.overdue ? `<span class="flagnum critical">${ICON.alert}期限切れ ${st.overdue}</span>` : '',
+      st.stalled ? `<span class="flagnum warning">${ICON.pause}止まり ${st.stalled}</span>` : '',
+    ].join('');
+    return `
+      <button class="proj-row" data-act="open-project" data-id="${esc(p.id)}">
+        <div class="pr-top">
+          <span class="pr-name">${esc(p.name)}</span>${badge(st.outlook)}${flags}
+          <span class="pr-meta">${extra ? `<span>${esc(extra)}</span>` : ''}<span>責任者 ${esc(nameOf(p.owner))}</span><span>期限 ${extra ? (p.due ? md(p.due) : '未設定') : esc(dueText(p.due, D.today))}</span></span>
+        </div>
+        <div class="pr-bar">
+          ${meter(st.progress, { expected: st.expected, cls: meterCls(st.outlook.key), tip })}
+          <div class="pr-num">${round(st.progress)}<small>%</small></div>
+          ${deltaHtml(st.delta)}
+        </div>
+        ${pipeline(st)}
+      </button>`;
+  }
+
+  function pipeline(st) {
+    if (!st.phases.length) return '';
+    return `<ol class="pipeline">${st.phases.map((f, i) => {
+      const cur = st.current && st.current.id === f.id;
+      const done = f.progress === 100;
+      const tip = f.progress === null ? `${f.name}: タスクなし` : `${f.name}: ${round(f.progress)}%（${f.done}/${f.tasks.length}件 完了）`;
+      const arrow = i ? '<span class="ph-arrow">›</span>' : '';
+      if (f.progress === null) return `${arrow}<li class="ph empty" data-tip="${esc(tip)}">${esc(f.name)}</li>`;
+      return `${arrow}<li class="ph${cur ? ' cur' : ''}" style="--p:${f.progress.toFixed(1)}%" data-tip="${esc(tip)}">${done ? ICON.check : ''}${esc(f.name)} <b>${round(f.progress)}%</b></li>`;
+    }).join('')}</ol>`;
+  }
+
+  function stackBar(count, total, maxTotal) {
+    if (!total) return '<div class="stack"></div>';
+    const order = ['完了', '確認待ち', '進行中', '未着手'];
+    const segs = order.filter(s => count[s]).map(s => `<i class="${ST_CLASS[s]}" style="flex:${count[s]}" data-tip="${s} ${count[s]}件"></i>`).join('');
+    return `<div class="stack" style="width:${(total / maxTotal * 100).toFixed(1)}%">${segs}</div>`;
+  }
+
+  function memberRow(r, maxTotal) {
+    const note = ['完了', '確認待ち', '進行中', '未着手'].filter(s => r.count[s]).map(s => `${s} ${r.count[s]}`).join('・') || 'タスクなし';
+    const fl = (n, cls, icon) => (n ? `<span class="flagnum ${cls}">${ICON[icon]}${n}</span>` : '<span class="zero">–</span>');
+    return `
+      <div class="mem-row" data-act="open-member" data-email="${esc(r.email)}">
+        <div class="namecell">${who(r.email)}</div>
+        <div class="loadcell">${stackBar(r.count, r.total, maxTotal)}<span class="stack-note">${note}　達成率 ${round(r.progress)}%</span></div>
+        <div class="r num"><b>${r.open}</b></div>
+        <div class="r num">${fl(r.done7, 'good', 'check')}</div>
+        <div class="r num">${fl(r.overdue, 'critical', 'alert')}</div>
+        <div class="r num">${fl(r.stalled, 'warning', 'pause')}</div>
+      </div>`;
+  }
+
+  /** 履歴から「この7日間の動き」を作る。同じ日の同じタスクの進み具合はまとめる */
+  function feedHtml() {
+    const D = S.D;
+    const items = [];
+    const merged = {};
+    D.hist.filter(h => h.at >= D.t0).forEach(h => {
+      const day = ymd(new Date(h.at));
+      if (h.kind === '進み具合') {
+        const k = `${day}|${h.taskId}`;
+        if (merged[k]) { merged[k].to = h.to; merged[k].at = h.at; return; }
+        items.push(merged[k] = Object.assign({ day }, h));
+        return;
+      }
+      items.push(Object.assign({ day }, h));
+    });
+    const list = items.filter(h => !(h.kind === '進み具合' && h.from === h.to)).reverse();
+    if (!list.length) return '<div class="empty">この7日間の更新はありません</div>';
+    const today = D.today;
+    const yesterday = ymd(new Date(Date.now() - 864e5));
+    let html = '';
+    let curDay = '';
+    list.slice(0, 80).forEach(h => {
+      if (h.day !== curDay) {
+        if (curDay) html += '</ul>';
+        curDay = h.day;
+        html += `<div class="feed-day">${h.day === today ? '今日' : h.day === yesterday ? '昨日' : md(h.day)}</div><ul class="feed">`;
+      }
+      html += feedItem(h);
+    });
+    return `${html}</ul>`;
+  }
+
+  function feedItem(h) {
+    const D = S.D;
+    const p = D.projectBy[h.projectId];
+    const by0 = esc(nameOf(h.by));
+    if (h.kind === 'プロジェクト削除' || h.kind === 'プロジェクト復元') {
+      const del = h.kind === 'プロジェクト削除';
+      return `<li><span class="fi">${ICON[del ? 'trash' : 'up']}</span><div><div class="ft">${by0} がプロジェクト <b>「${esc(h.title)}」</b> を${del ? '削除' : '元に戻しました'}（${esc(h.to)}）</div><div class="fm">${hmFmt.format(new Date(h.at))}</div></div></li>`;
+    }
+    const exists = !!D.taskBy[h.taskId];
+    const t = `<b class="${exists ? 'task-link' : ''}" ${exists ? `data-act="edit-task" data-id="${esc(h.taskId)}"` : ''}>「${esc(h.title)}」</b>`;
+    const by = esc(nameOf(h.by));
+    let icon = 'swap', cls = '', text;
+    if (h.kind === '追加') { icon = 'plus'; text = `${by} が ${t} を追加`; }
+    else if (h.kind === '削除') { icon = 'trash'; text = `${by} が ${t} を削除`; }
+    else if (h.kind === '状態' && h.to === '完了') { icon = 'check'; cls = 'good'; text = `${by} が ${t} を完了`; }
+    else if (h.kind === '状態') { icon = 'up'; cls = 'accent'; text = `${t} ${esc(h.from)} → <b>${esc(h.to)}</b>`; }
+    else if (h.kind === '進み具合') { icon = 'up'; cls = 'accent'; text = `${t} ${esc(h.from)}% → <b>${esc(h.to)}%</b>`; }
+    else if (h.kind === '担当') { text = `${t} の担当 ${esc(namesOf(h.from))} → <b>${esc(namesOf(h.to))}</b>`; }
+    else if (h.kind === '開始日') { icon = 'clock'; text = `${t} の開始日 ${h.from ? md(h.from) : 'なし'} → <b>${h.to ? md(h.to) : 'なし'}</b>`; }
+    else if (h.kind === '期限') { icon = 'clock'; text = `${t} の期限 ${h.from ? md(h.from) : 'なし'} → <b>${h.to ? md(h.to) : 'なし'}</b>`; }
+    else { icon = 'edit'; text = `${by} が ${t} の${esc(h.kind)}を変更`; }
+    const showBy = ['状態', '進み具合', '担当', '開始日', '期限'].indexOf(h.kind) >= 0 && !(h.kind === '状態' && h.to === '完了');
+    const meta = [p ? esc(p.name) : '', hmFmt.format(new Date(h.at)), showBy ? `更新 ${by}` : ''].filter(Boolean).join('・');
+    return `<li><span class="fi ${cls}">${ICON[icon]}</span><div><div class="ft">${text}</div><div class="fm">${meta}</div></div></li>`;
+  }
+
+  /* ---------- タスク行（共通） ---------- */
+  function taskRow(t, opts) {
+    const o = opts || {};
+    const D = S.D;
+    const p = D.projectBy[t.projectId];
+    const f = D.phaseBy[t.phaseId];
+    const sub = [];
+    if (o.showProject && p) sub.push(`${esc(p.name)}${f ? ` › ${esc(f.name)}` : ''}`);
+    if (t.source && t.source !== '手動') sub.push(`<span class="src" data-tip="${esc(t.source)}">${ICON.mic}議事録から</span>`);
+    if (t.memo) sub.push(`<span data-tip="${esc(t.memo)}">メモあり</span>`);
+    const flags = [];
+    if (t.overdue) flags.push(`<span class="badge critical">${ICON.alert}期限切れ</span>`);
+    if (t.stalled) flags.push(`<span class="badge warning">${ICON.pause}${t.idleDays}日更新なし</span>`);
+    const quick = o.quick ? `
+      <div class="quick" data-stop>
+        <div class="seg" role="group" aria-label="状態">${STATUSES.map(s => `<button class="${t.status === s ? 'on' : ''}" data-act="quick-status" data-id="${esc(t.id)}" data-status="${s}"><i class="${ST_CLASS[s]}"></i>${s}</button>`).join('')}</div>
+        ${t.status === '進行中' ? `<div class="seg" role="group" aria-label="進み具合">${PROGRESS_STEPS.map(v => `<button class="${t.prog === v ? 'on' : ''}" data-act="quick-progress" data-id="${esc(t.id)}" data-progress="${v}">${v}%</button>`).join('')}</div>` : ''}
+      </div>` : '';
+    const selected = o.select && S.sel.has(t.id);
+    const box = o.select ? `<label class="t-sel" data-stop><input type="checkbox" data-sel="${esc(t.id)}"${selected ? ' checked' : ''} aria-label="「${esc(t.title)}」を選ぶ"></label>` : '';
+    return `
+      <div class="task${t.status === '完了' ? ' is-done' : ''}${o.select ? ' selectable' : ''}${selected ? ' selected' : ''}" data-act="edit-task" data-id="${esc(t.id)}">
+        ${box}
+        <span class="pill"><i class="${ST_CLASS[t.status]}"></i>${t.status}</span>
+        <div>
+          <div class="t-title">${esc(t.title)}</div>
+          ${sub.length ? `<div class="t-sub">${sub.join('')}</div>` : ''}
+          ${flags.length ? `<div class="t-flags">${flags.join('')}</div>` : ''}
+          ${quick}
+        </div>
+        <div class="t-who">${whos(t.assignees, true)}</div>
+        <div class="t-due${t.overdue ? ' over' : ''}">${taskDue(t, D.today)}</div>
+        <div class="t-prog">${meter(t.prog, { sm: true })}<span class="num">${t.prog}%</span></div>
+      </div>`;
+  }
+
+  /* ---------- プロジェクト ---------- */
+  function viewProjects() {
+    const D = S.D;
+    if (!D.projects.length) {
+      return `<div class="panel empty">まだプロジェクトがありません。<br><br><button class="btn primary" data-act="new-project">${ICON.plus}プロジェクトを作る</button></div>`;
+    }
+    const list = D.projects.filter(p => !D.isArchived(p) || p.id === S.projectId);
+    if (!D.projectBy[S.projectId]) S.projectId = (list[0] || D.projects[0]).id;
+    const p = D.projectBy[S.projectId];
+    const st = D.stats[p.id];
+    const doneCount = D.projects.filter(x => x.state === '完了').length;
+
+    const picker = `<div class="picker">${list.map(x => `
+      <button class="pick${x.id === p.id ? ' on' : ''}${x.state !== '進行中' ? ' dim' : ''}" data-act="pick-project" data-id="${esc(x.id)}">
+        ${esc(x.name)}<span class="pp">${round(D.stats[x.id].progress)}%</span></button>`).join('')}
+      ${archiveLink(doneCount, '')}
+      ${trashCount() ? `<button class="btn ghost" data-act="trash">${ICON.trash}削除したプロジェクト（${trashCount()}）</button>` : ''}
+      <button class="btn" data-act="new-project">${ICON.plus}プロジェクト</button></div>`;
+
+    const tip = `達成率 ${round(st.progress)}%` + (st.expected != null ? `\n今日時点の目安 ${round(st.expected)}%` : '');
+    const head = `
+      <section class="panel">
+        <div class="ph-head">
+          <div>
+            <h2>${esc(p.name)} ${badge(st.outlook)}</h2>
+            <div class="ph-meta">
+              <span>責任者 ${esc(nameOf(p.owner))}</span>
+              <span>期間 ${p.start ? md(p.start) : '未設定'} 〜 ${esc(dueText(p.due, D.today))}</span>
+              <span>タスク ${st.tasks.length}件（完了 ${st.tasks.filter(t => t.status === '完了').length}）</span>
+              ${st.overdue ? `<span class="flagnum critical">${ICON.alert}期限切れ ${st.overdue}</span>` : ''}
+              ${st.stalled ? `<span class="flagnum warning">${ICON.pause}止まり ${st.stalled}</span>` : ''}
+            </div>
+            ${p.memo ? `<div class="ph-memo">${esc(p.memo)}</div>` : ''}
+          </div>
+          <button class="btn" data-act="edit-project" data-id="${esc(p.id)}">${ICON.edit}編集</button>
+        </div>
+        <div class="big-bar">
+          ${meter(st.progress, { expected: st.expected, cls: meterCls(st.outlook.key), tip })}
+          <div style="display:flex;align-items:baseline;gap:8px"><span class="pr-num">${round(st.progress)}<small>%</small></span>${deltaHtml(st.delta)}</div>
+        </div>
+        <div style="margin-top:10px">${pipeline(st)}</div>
+      </section>`;
+
+    const phases = st.phases.map((f, i) => {
+      const done = f.progress === 100;
+      const sorted = f.tasks.slice().sort(taskSort);
+      const rows = sorted.map(t => taskRow(t, { select: true })).join('');
+      return `
+        <div class="phase">
+          <div class="phase-head">
+            ${sorted.length ? groupBox(sorted, `工程「${f.name}」のタスクをすべて選ぶ`) : ''}
+            <span class="idx${done ? ' done' : ''}">${done ? ICON.check : i + 1}</span>
+            <h3>${esc(f.name)}</h3>
+            ${f.progress !== null ? `${meter(f.progress, { sm: true })}<span class="pc">${round(f.progress)}%・${f.done}/${f.tasks.length}件 完了</span>` : '<span class="pc">タスクなし</span>'}
+            ${f.id ? `<button class="btn ghost" data-act="new-task" data-project="${esc(p.id)}" data-phase="${esc(f.id)}">${ICON.plus}タスク</button>` : ''}
+          </div>
+          <div class="tasks">${rows}</div>
+        </div>`;
+    }).join('');
+
+    return `${picker}${head}<section class="panel">${phases || '<div class="empty">工程がありません。「編集」から工程を追加してください。</div>'}</section>`;
+  }
+
+  /** まとめて選ぶチェック（工程やグループの見出し用）。全部選ばれていればオン、一部なら「途中」 */
+  function groupBox(ts, label) {
+    const n = ts.filter(t => S.sel.has(t.id)).length;
+    const state = n === 0 ? '' : n === ts.length ? ' checked' : ' data-mixed="1"';
+    return `<label class="g-sel" data-stop><input type="checkbox" data-sel-group="${esc(ts.map(t => t.id).join(','))}"${state} aria-label="${esc(label)}"></label>`;
+  }
+  const trashCount = () => (S.D.raw.trash || []).length;
+  const archiveLink = (n, cls) => (n ? `<button class="btn ghost${cls}" data-act="go-archive">アーカイブ（${n}）</button>` : '');
+
+  /* ---------- アーカイブ ---------- */
+  function viewArchive() {
+    const D = S.D;
+    // 完了した日 = いちばん最後にタスクが更新された日（タスクがなければ空）
+    const doneAt = p => D.stats[p.id].tasks.map(t => t.updatedAt || '').sort().pop() || '';
+    const list = D.projects.filter(p => D.isArchived(p)).sort((a, b) => doneAt(b).localeCompare(doneAt(a)));
+    const head = `<div class="notice">達成率が100%になったプロジェクト（状態を「完了」にしたものも）は、自動でここに移ります。
+      タスクを未完了に戻すか新しいタスクを足して100%を下回ると、元の一覧に戻ります。</div>`;
+    if (!list.length) return head + '<div class="panel empty">まだアーカイブされたプロジェクトはありません</div>';
+    return head + `<section class="panel">
+      <div class="panel-head"><h2>アーカイブ</h2><span class="hint">${list.length}件・新しい順</span></div>
+      <div class="proj-list">${list.map(p => {
+        const at = doneAt(p);
+        return projectRow(p, at ? `完了 ${md(at)}` : '');
+      }).join('')}</div></section>`;
+  }
+
+  function taskSort(a, b) {
+    const rank = t => (t.status === '完了' ? 1 : 0);
+    return rank(a) - rank(b) || (a.due || '9999').localeCompare(b.due || '9999') || a.title.localeCompare(b.title);
+  }
+
+  /* ---------- メンバー／わたしのタスク ---------- */
+  function viewMembers() {
+    const D = S.D;
+    const emails = D.members.map(m => m.email);
+    if (D.tasks.some(t => !t.assignees.length && D.isLive(t))) emails.push('');
+    if (emails.indexOf(S.memberEmail) === -1) S.memberEmail = emails[0] || '';
+    const picker = `<div class="picker">${emails.map(e => {
+      const st = memberStats(e, D);
+      return `<button class="pick${e === S.memberEmail ? ' on' : ''}" data-act="pick-member" data-email="${esc(e)}">${who(e, true)}<span class="pp">${st.open}件</span></button>`;
+    }).join('')}</div>`;
+    if (!emails.length) return '<div class="panel empty">メンバーが登録されていません。進捗台帳の「メンバー」シートに追加してください。</div>';
+    return picker + personView(S.memberEmail, false);
+  }
+
+  function viewMine() {
+    const D = S.D;
+    const me = D.raw.me;
+    if (!D.memberBy[me]) {
+      return `<div class="notice"><b>${esc(me)}</b> はメンバー表に載っていません。自分のタスクを表示するには、
+        ${D.raw.ledgerUrl ? `<a href="${esc(D.raw.ledgerUrl)}">進捗台帳</a>` : '進捗台帳'} の「メンバー」シートにこのメールアドレスを追加してください。</div>`;
+    }
+    return `<div class="notice">状態のボタンを押すとその場で保存されます。進行中のときは、だいたいの進み具合（10〜80%）も選んでください。</div>` + personView(me, true);
+  }
+
+  function personView(email, quick) {
+    const D = S.D;
+    const st = memberStats(email, D);
+    const groups = [
+      ['期限切れ', t => t.overdue, 'critical'],
+      ['7日以内が期限', t => t.status !== '完了' && t.due && dayDiff(D.today, t.due) <= 7],
+      ['それ以降', t => t.status !== '完了' && t.due],
+      ['期限なし', t => t.status !== '完了'],
+      ['完了（この7日）', t => t.status === '完了' && t.updatedAt >= D.t0],
+    ];
+    const used = {};
+    const body = groups.map(([label, fn, cls]) => {
+      const ts = st.tasks.filter(t => !used[t.id] && fn(t)).sort(taskSort);
+      ts.forEach(t => { used[t.id] = true; });
+      if (!ts.length) return '';
+      return `<div class="group-title ${cls || ''}">${groupBox(ts, `「${label}」をすべて選ぶ`)}${label}<span class="n">${ts.length}</span></div>
+        <div class="tasks">${ts.map(t => taskRow(t, { showProject: true, quick, select: true })).join('')}</div>`;
+    }).join('');
+    const maxTotal = Math.max(1, st.total);
+    return `
+      <section class="panel">
+        <div class="mem-summary">
+          ${who(email)}
+          <div class="mem-stats">
+            <div><span>抱えている</span><b>${st.open}</b></div>
+            <div><span>達成率</span><b>${round(st.progress)}%</b></div>
+            <div><span>7日で完了</span><b>${st.done7}</b></div>
+            <div><span>期限切れ</span><b class="${st.overdue ? 'flagnum critical' : ''}">${st.overdue}</b></div>
+            <div><span>止まっている</span><b class="${st.stalled ? 'flagnum warning' : ''}">${st.stalled}</b></div>
+          </div>
+        </div>
+        <div style="margin-top:12px">${stackBar(st.count, st.total, maxTotal)}</div>
+        <div class="legend" style="margin-top:6px">${['完了', '確認待ち', '進行中', '未着手'].map(s => `<span><i class="sw ${ST_CLASS[s]}"></i>${s} ${st.count[s]}</span>`).join('')}</div>
+      </section>
+      <section class="panel">${body || '<div class="empty">担当しているタスクはありません</div>'}
+        ${quick && D.projects.length ? `<div style="margin-top:14px"><button class="btn" data-act="new-task" data-assignee="${esc(email)}">${ICON.plus}自分のタスクを追加</button></div>` : ''}
+      </section>`;
+  }
+
+  /* ---------- 議事録から ---------- */
+  function viewMinutes() {
+    const m = S.minutes;
+    if (!m) {
+      loadMinutes();
+      return '<div class="panel empty">議事録を読み込み中…</div>';
+    }
+    if (!m.available) return `<div class="notice">${esc(m.reason)}</div>`;
+    const head = `<div class="notice">AI議事録の「次のステップ」から、まだタスクにしていないものを並べています（直近45日）。
+      「タスクにする」でプロジェクトと工程を選んで登録、関係ないものは「見送る」で一覧から外れます。
+      担当者の名前は、メンバー表の「議事録での表示名」で自動的に割り当てます。</div>`;
+    if (!m.items.length) return head + '<div class="panel empty">新しい候補はありません</div>';
+    const groups = [];
+    const by = {};
+    m.items.forEach(it => {
+      if (!by[it.meetingId]) groups.push(by[it.meetingId] = { title: it.meetingTitle, start: it.start, items: [] });
+      by[it.meetingId].items.push(it);
+    });
+    return head + groups.map(g => `
+      <section class="panel mtg">
+        <div class="mtg-head"><b>${esc(g.title)}</b><span>${md(g.start)} ${hmFmt.format(new Date(g.start))}・${g.items.length}件</span></div>
+        ${g.items.map(it => `
+          <div class="cand">
+            <div class="owner">${it.assignee ? who(it.assignee, true) : `<span class="unk">${ICON.tri} 担当者未割り当て</span>`}
+              ${it.owner ? `<span class="raw">議事録上: ${esc(it.owner)}</span>` : ''}</div>
+            <div class="txt">${it.title ? `<b>${esc(it.title)}</b>: ` : ''}${esc(it.body)}</div>
+            <div class="acts">
+              <button class="btn primary" data-act="minutes-task" data-key="${esc(it.key)}">タスクにする</button>
+              <button class="btn ghost" data-act="minutes-skip" data-key="${esc(it.key)}">見送る</button>
+            </div>
+          </div>`).join('')}
+      </section>`).join('');
+  }
+
+  async function loadMinutes() {
+    if (S.minutesLoading) return;
+    S.minutesLoading = true;
+    try {
+      S.minutes = await call('apiMinutes');
+    } catch (e) {
+      S.minutes = { available: false, reason: `議事録を読み込めませんでした: ${errText(e)}`, items: [] };
+    } finally {
+      S.minutesLoading = false;
+    }
+    if (S.D) render();
+  }
+
+
+  /* ---------- ガントチャート ---------- */
+  const addDays = (s, n) => ymd(new Date(dateOf(s).getTime() + n * 864e5 + 12 * 3600e3));
+  const wday = s => new Date(dateOf(s).getTime() + 9 * 3600e3).getUTCDay(); // 0=日曜
+
+  /** タスクの棒の期間。開始日がなければ作った日から、期限がなければ開始日の1点（◇）で表す */
+  function taskSpan(t) {
+    const D = S.D;
+    let start = t.start;
+    let inferred = false;
+    if (!start) { start = t.createdAt ? ymd(new Date(t.createdAt)) : (t.due || D.today); inferred = true; }
+    let end = t.due || '';
+    if (end && end < start) { if (inferred) start = end; else end = start; }
+    return { start, end: end || start, noDue: !t.due, inferred };
+  }
+  function spanOf(list) {
+    if (!list.length) return null;
+    return { start: list.map(x => x.start).sort()[0], end: list.map(x => x.end).sort().pop() };
+  }
+
+  function viewGantt() {
+    const D = S.D;
+    const g = S.gantt;
+    if (!D.projects.length) {
+      return `<div class="panel empty">まだプロジェクトがありません。<br><br><button class="btn primary" data-act="new-project">${ICON.plus}プロジェクトを作る</button></div>`;
+    }
+    if (g.projectId && !D.projectBy[g.projectId]) g.projectId = '';
+    const list = D.projects.filter(p => !D.isArchived(p) || p.id === g.projectId);
+    const shown = g.projectId ? [D.projectBy[g.projectId]] : list;
+    const doneCount = D.projects.filter(x => x.state === '完了').length;
+    const scale = GANTT_SCALES.find(x => x[0] === g.scale) || GANTT_SCALES[0];
+    const px = scale[2];
+
+    const ctrl = `
+      <div class="picker" style="margin-bottom:10px">
+        <button class="pick${!g.projectId ? ' on' : ''}" data-act="g-project" data-id="">すべて</button>
+        ${list.map(x => `<button class="pick${x.id === g.projectId ? ' on' : ''}${x.state !== '進行中' ? ' dim' : ''}" data-act="g-project" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('')}
+        ${archiveLink(doneCount, '')}
+      </div>
+      <div class="g-ctrl">
+        <div class="seg" role="group" aria-label="目盛り">${GANTT_SCALES.map(([k, label]) => `<button class="${k === scale[0] ? 'on' : ''}" data-act="g-scale" data-scale="${k}">${label}</button>`).join('')}</div>
+        <button class="btn" data-act="g-today">${ICON.clock}今日へ</button>
+        <span class="sp"></span>
+        <div class="legend">${STATUSES.map(s => `<span><i class="sw ${ST_CLASS[s]}"></i>${s}</span>`).join('')}<span><i class="sw" style="background:var(--critical)"></i>期限切れ</span><span><i class="sw" style="border:1.5px dashed var(--faint)"></i>開始日・期限が未設定</span></div>
+      </div>`;
+
+    // 行を組み立てる（プロジェクト → 工程 → タスク）
+    const rows = [];
+    shown.forEach(p => {
+      const st = D.stats[p.id];
+      const phaseRows = [];
+      st.phases.forEach(f => {
+        const ts = f.tasks.slice().sort((a, b) => taskSpan(a).start.localeCompare(taskSpan(b).start) || taskSort(a, b))
+          .map(t => Object.assign({ type: 't', t }, taskSpan(t)));
+        phaseRows.push(Object.assign({ type: 'f', f, p }, spanOf(ts) || {}), ...ts);
+      });
+      const taskSpans = phaseRows.filter(r => r.type === 't');
+      const own = p.start || p.due ? { start: p.start || p.due, end: p.due || p.start } : spanOf(taskSpans);
+      rows.push(Object.assign({ type: 'p', p, st, inferred: !(p.start && p.due) }, own || {}), ...phaseRows);
+    });
+    const dated = rows.filter(r => r.start);
+    if (!dated.length) return `${ctrl}<div class="g-wrap"><div class="g-empty">日付のあるプロジェクト・タスクがありません。開始日や期限を入れると、ここに棒で表示されます。</div></div>`;
+
+    // 表示する期間（前後に少し余白。長すぎるときは今日の前後に絞る）
+    let r0 = addDays([D.today].concat(dated.map(r => r.start)).sort()[0], -3);
+    let r1 = addDays([D.today].concat(dated.map(r => r.end)).sort().pop(), scale[0] === 'month' ? 30 : 10);
+    if (dayDiff(r0, r1) > 1100) { r0 = r0 < addDays(D.today, -365) ? addDays(D.today, -365) : r0; r1 = r1 > addDays(D.today, 730) ? addDays(D.today, 730) : r1; }
+    const days = dayDiff(r0, r1) + 1;
+    const W = days * px;
+    const x = d => clamp(dayDiff(r0, d), 0, days) * px;
+
+    // 目盛り
+    let scaleHtml = '';
+    for (let d = r0.slice(0, 8) + '01'; d <= r1; d = addDays(d.slice(0, 8) + '28', 7).slice(0, 8) + '01') {
+      const left = x(d < r0 ? r0 : d);
+      const next = addDays(d.slice(0, 8) + '28', 7).slice(0, 8) + '01';
+      const width = x(next > r1 ? addDays(r1, 1) : next) - left;
+      const [y, m] = d.split('-').map(Number);
+      scaleHtml += `<span class="m" style="left:${left}px;width:${width}px">${width >= 80 ? `${y}年${m}月` : `${m}月`}</span>`;
+    }
+    if (scale[0] === 'day') {
+      for (let i = 0; i < days; i++) {
+        const d = addDays(r0, i);
+        const w = wday(d);
+        scaleHtml += `<span class="d${w === 0 || w === 6 ? ' we' : ''}${d === D.today ? ' today' : ''}" style="left:${i * px + 2}px;width:${px - 4}px">${Number(d.slice(8))}</span>`;
+      }
+    } else if (scale[0] === 'week') {
+      for (let i = 0; i < days; i++) {
+        const d = addDays(r0, i);
+        if (wday(d) === 1 && i + 7 <= days) scaleHtml += `<span class="d" style="left:${i * px}px;width:${7 * px}px">${Number(d.slice(5, 7))}/${Number(d.slice(8))}</span>`;
+      }
+    }
+    const weekends = scale[0] !== 'month';
+    const wk = ((8 - wday(r0)) % 7) * px;
+    const track = inner => `<div class="g-track${weekends ? ' weekends' : ''}">${inner}</div>`;
+    const bar = (r, cls, attrs, inner) => {
+      if (!r.start) return '';
+      if (r.type === 't' && r.noDue) return `<span class="g-dot" style="left:${x(r.start) + px / 2}px;--c:var(--faint)" ${attrs}></span>`;
+      const left = x(r.start);
+      const width = Math.max(6, x(addDays(r.end, 1)) - left);
+      return `<div class="g-bar ${cls}" style="left:${left}px;width:${width}px;${r.color ? `--c:${r.color}` : ''}" ${attrs}>${inner || ''}</div>`;
+    };
+
+    const body = rows.map(r => {
+      if (r.type === 'p') {
+        const p = r.p;
+        return `<div class="g-row g-proj">
+          <div class="g-lab clickable" data-act="open-project" data-id="${esc(p.id)}" data-hc="p:${esc(p.id)}"><span class="nm">${esc(p.name)}</span></div>
+          ${track(bar(r, r.inferred ? 'inferred' : '', `data-hc="p:${esc(p.id)}" data-act="open-project" data-id="${esc(p.id)}"`, `<i style="width:${r.st.progress.toFixed(1)}%"></i>`))}
+        </div>`;
+      }
+      if (r.type === 'f') {
+        return `<div class="g-row g-phase">
+          <div class="g-lab" data-hc="f:${esc(r.f.id)}:${esc(r.p.id)}"><span class="nm">${esc(r.f.name)}</span>${r.f.progress !== null ? `<span class="num" style="margin-left:auto;color:var(--faint)">${round(r.f.progress)}%</span>` : ''}</div>
+          ${track(bar(r, '', `data-hc="f:${esc(r.f.id)}:${esc(r.p.id)}"`, r.f.progress !== null ? `<i style="width:${r.f.progress.toFixed(1)}%"></i>` : ''))}
+        </div>`;
+      }
+      const t = r.t;
+      r.color = `var(--${ST_CLASS[t.status]})`;
+      const attrs = `data-hc="t:${esc(t.id)}" data-act="edit-task" data-id="${esc(t.id)}"`;
+      return `<div class="g-row g-task${t.status === '完了' ? ' is-done' : ''}">
+        <div class="g-lab clickable" ${attrs}><i class="sw ${ST_CLASS[t.status]}" style="flex:none"></i><span class="nm">${esc(t.title)}</span></div>
+        ${track(bar(r, `${r.inferred ? 'inferred' : ''}${t.overdue ? ' over' : ''}`, attrs, `<i style="width:${t.prog}%"></i>`))}
+      </div>`;
+    }).join('');
+
+    const todayX = x(D.today) + px / 2;
+    return `${ctrl}
+      <div class="g-wrap" data-today="${todayX}">
+        <div class="gantt" style="--w:${W}px;--day:${px}px;--wk:${wk}px;width:calc(var(--lab) + ${W}px)">
+          <div class="g-row g-head"><div class="g-lab">プロジェクト／工程／タスク</div><div class="g-track"><div class="g-scale">${scaleHtml}</div></div></div>
+          ${body}
+          <div class="g-today" style="left:calc(var(--lab) + ${todayX}px);top:45px" title="今日"></div>
+        </div>
+      </div>
+      <div class="note" style="color:var(--faint);font-size:12px;margin-top:8px">棒にマウスを乗せると詳細、クリックで編集できます。棒の濃い部分が進み具合です。点線は、開始日か期限が未設定のもの（開始日がないタスクは作った日から表示）。</div>`;
+  }
+
+  function afterGantt() {
+    const wrap = document.querySelector('.g-wrap[data-today]');
+    if (!wrap) return;
+    if (S.gantt.scroll == null) wrap.scrollLeft = Math.max(0, Number(wrap.dataset.today) - wrap.clientWidth * 0.3);
+    else wrap.scrollLeft = S.gantt.scroll;
+    S.gantt.scroll = wrap.scrollLeft;
+    wrap.addEventListener('scroll', () => { S.gantt.scroll = wrap.scrollLeft; hc.hidden = true; });
+  }
+
+  /** ホバーで出る詳細カードの中身。key = t:ID / p:ID / f:工程ID:プロジェクトID */
+  function hcHtml(key) {
+    const D = S.D;
+    const [kind, id, pid] = key.split(':');
+    const range = (a, b) => (a || b ? `${a ? md(a) : '未設定'} 〜 ${b ? md(b) : '未設定'}${a && b ? `（${dayDiff(a, b) + 1}日間）` : ''}` : '未設定');
+    if (kind === 't') {
+      const t = D.taskBy[id];
+      if (!t) return '';
+      const p = D.projectBy[t.projectId];
+      const f = D.phaseBy[t.phaseId];
+      const flags = [];
+      if (t.overdue) flags.push(`<span class="badge critical">${ICON.alert}期限切れ</span>`);
+      if (t.stalled) flags.push(`<span class="badge warning">${ICON.pause}${t.idleDays}日更新なし</span>`);
+      const memo = t.memo ? (t.memo.length > 200 ? `${t.memo.slice(0, 200)}…` : t.memo) : '';
+      return `<h4>${esc(t.title)}</h4>
+        <div class="path">${p ? esc(p.name) : ''}${f ? ` › ${esc(f.name)}` : ''}</div>
+        <dl>
+          <dt>担当</dt><dd>${whos(t.assignees, true)}</dd>
+          <dt>期間</dt><dd>${range(t.start, t.due)}</dd>
+          <dt>状態</dt><dd><span class="pill"><i class="${ST_CLASS[t.status]}"></i>${t.status}</span></dd>
+          <dt>進み具合</dt><dd>${meter(t.prog, { sm: true })}<span class="num">${t.prog}%</span></dd>
+          ${t.due && t.status !== '完了' ? `<dt>期限まで</dt><dd>${esc(dueText(t.due, D.today).replace(/^.*（|）$/g, ''))}</dd>` : ''}
+          <dt>最終更新</dt><dd>${esc(ago(t.updatedAt))}（${esc(nameOf(t.updatedBy))}）</dd>
+        </dl>
+        ${flags.length ? `<div class="flags">${flags.join('')}</div>` : ''}
+        ${memo ? `<div class="memo">${esc(memo)}</div>` : ''}
+        <div class="hint">${!t.start ? '開始日が未設定のため、作った日から表示しています。' : ''}クリックで編集</div>`;
+    }
+    if (kind === 'p') {
+      const p = D.projectBy[id];
+      if (!p) return '';
+      const st = D.stats[p.id];
+      return `<h4>${esc(p.name)}</h4>
+        <div class="path">プロジェクト</div>
+        <dl>
+          <dt>責任者</dt><dd>${who(p.owner, true)}</dd>
+          <dt>期間</dt><dd>${range(p.start, p.due)}</dd>
+          <dt>見通し</dt><dd>${badge(st.outlook)}</dd>
+          <dt>達成率</dt><dd>${meter(st.progress, { sm: true, expected: st.expected })}<span class="num">${round(st.progress)}%</span></dd>
+          <dt>タスク</dt><dd>${st.tasks.length}件（完了 ${st.tasks.filter(t => t.status === '完了').length}）</dd>
+          ${st.current ? `<dt>いまの工程</dt><dd>${esc(st.current.name)}</dd>` : ''}
+        </dl>
+        ${st.overdue || st.stalled ? `<div class="flags">${st.overdue ? `<span class="badge critical">${ICON.alert}期限切れ ${st.overdue}</span>` : ''}${st.stalled ? `<span class="badge warning">${ICON.pause}止まり ${st.stalled}</span>` : ''}</div>` : ''}
+        ${p.memo ? `<div class="memo">${esc(p.memo.length > 200 ? `${p.memo.slice(0, 200)}…` : p.memo)}</div>` : ''}
+        <div class="hint">クリックでプロジェクトを開く</div>`;
+    }
+    const st = D.stats[pid];
+    const f = st && st.phases.find(x => x.id === id);
+    if (!f) return '';
+    const sp = spanOf(f.tasks.map(taskSpan));
+    return `<h4>${esc(f.name)}</h4>
+      <div class="path">${esc(D.projectBy[pid].name)} の工程</div>
+      <dl>
+        <dt>期間</dt><dd>${sp ? range(sp.start, sp.end) : 'タスクなし'}</dd>
+        <dt>進み具合</dt><dd>${f.progress !== null ? `${meter(f.progress, { sm: true })}<span class="num">${round(f.progress)}%</span>` : '–'}</dd>
+        <dt>タスク</dt><dd>${f.tasks.length}件（完了 ${f.done}）</dd>
+      </dl>`;
+  }
+
+  /* ---------- 一括変更 ---------- */
+  function renderSelbar() {
+    document.querySelectorAll('input[data-mixed]').forEach(x => { x.indeterminate = true; });
+    const bar = document.getElementById('selbar');
+    const n = S.sel.size;
+    const show = n > 0 && ['projects', 'members', 'mine'].indexOf(S.view) >= 0;
+    document.body.classList.toggle('has-sel', show);
+    if (!show) { bar.hidden = true; return; }
+    bar.innerHTML = `
+      <b>${n}件を選択中</b>
+      <span class="lbl">状態をまとめて変更</span>
+      <div class="seg" role="group" aria-label="状態をまとめて変更">${STATUSES.map(s => `<button data-act="bulk-status" data-status="${s}"><i class="${ST_CLASS[s]}"></i>${s}</button>`).join('')}</div>
+      <span class="lbl">進行中にして</span>
+      <div class="seg" role="group" aria-label="進み具合をまとめて変更">${PROGRESS_STEPS.map(v => `<button data-act="bulk-progress" data-progress="${v}">${v}%</button>`).join('')}</div>
+      <button class="btn ghost" data-act="sel-clear">選択を解除</button>`;
+    bar.hidden = false;
+  }
+
+  function onSelect(id, on, shift) {
+    if (shift && S.lastSel && S.lastSel !== id) { // Shift を押しながらで、前に押したところから今のところまでまとめて
+      const ids = Array.from(document.querySelectorAll('input[data-sel]')).map(x => x.dataset.sel);
+      const a = ids.indexOf(S.lastSel), b = ids.indexOf(id);
+      if (a >= 0 && b >= 0) ids.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => (on ? S.sel.add(x) : S.sel.delete(x)));
+    }
+    if (on) S.sel.add(id); else S.sel.delete(id);
+    S.lastSel = id;
+    render();
+  }
+
+  async function bulkSave(patch) {
+    const ids = Array.from(S.sel).filter(id => S.D.taskBy[id]);
+    if (!ids.length || S.saving) return;
+    const label = patch.status === '進行中' && patch.progress ? `進行中 ${patch.progress}%` : patch.status;
+    if (ids.length >= 10 && !confirm(`${ids.length}件のタスクを「${label}」にします。よろしいですか？`)) return;
+    await save('apiUpdateTasks', [ids, patch], `${ids.length}件を「${label}」にしました`, () => { S.sel.clear(); S.lastSel = ''; });
+  }
+
+  /* ================= ダイアログ ================= */
+  const dlg = document.getElementById('dlg');
+  let dlgSubmit = null;
+
+  function openDialog(html, onSubmit) {
+    dlg.innerHTML = html;
+    dlgSubmit = onSubmit;
+    if (!dlg.open) dlg.showModal();
+    const first = dlg.querySelector('input:not([type=hidden]), select, textarea');
+    if (first) first.focus();
+  }
+  function closeDialog() { if (dlg.open) dlg.close(); dlgSubmit = null; }
+
+  function taskDialog(task, ctx) {
+    const D = S.D;
+    const c = ctx || {};
+    const t = Object.assign({ title: '', projectId: '', phaseId: '', assignee: '', start: '', due: '', status: '未着手', progress: '', memo: '' }, task);
+    const liveProjects = D.projects.filter(p => p.state !== '完了' || p.id === t.projectId);
+    if (!liveProjects.length) { toast('先にプロジェクトを作ってください'); return; }
+    if (!t.projectId) t.projectId = (D.projectBy[S.projectId] && S.view === 'projects' ? S.projectId : liveProjects[0].id);
+    const phasesOf = pid => D.phases.filter(f => f.projectId === pid);
+    const currentPhase = pid => { const cur = D.stats[pid] && D.stats[pid].current; return cur && cur.id ? cur.id : (phasesOf(pid)[0] || {}).id || ''; };
+    if (!t.phaseId || !D.phaseBy[t.phaseId]) t.phaseId = currentPhase(t.projectId); // いま進めている工程を最初から選んでおく
+    // 担当は複数選べる（押すたびにオン・オフ）。メンバー表にいない人が入っていれば、それも残す
+    const chosen = splitEmails(t.assignee);
+    const people = D.members.map(m => m.email).concat(chosen.filter(e => !D.memberBy[e]));
+    const memberChips = () => people.map(e => `<label class="chip${chosen.indexOf(e) >= 0 ? ' on' : ''}"><input type="checkbox" name="assignees" value="${esc(e)}"${chosen.indexOf(e) >= 0 ? ' checked' : ''}>${avatar(e, true)}${esc(nameOf(e))}</label>`).join('');
+    const phaseOpts = (pid, sel) => phasesOf(pid).map(f => `<option value="${esc(f.id)}"${f.id === sel ? ' selected' : ''}>${esc(f.name)}</option>`).join('');
+    let status = t.status;
+    let progress = t.status === '進行中' ? progressOf(t) : 10;
+
+    const html = `
+      <form class="dlg" method="dialog">
+        <h3>${t.id ? 'タスクを編集' : 'タスクを追加'}</h3>
+        ${c.from ? `<div class="from">${ICON.mic} ${esc(c.from)}</div>` : ''}
+        <label>タスク名<input name="title" value="${esc(t.title)}" required maxlength="200"></label>
+        <div class="row2">
+          <label>プロジェクト<select name="projectId">${liveProjects.map(p => `<option value="${esc(p.id)}"${p.id === t.projectId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+          <label>工程<select name="phaseId">${phaseOpts(t.projectId, t.phaseId)}</select></label>
+        </div>
+        <div class="field">担当（複数選べます）<div class="chips" id="f-assignees">${memberChips()}</div></div>
+        <div class="row2">
+          <label>開始日<input type="date" name="start" value="${esc(t.start)}"></label>
+          <label>期限<input type="date" name="due" value="${esc(t.due)}"></label>
+        </div>
+        <div class="field">状態<div class="seg" id="f-status">${STATUSES.map(s => `<button type="button" data-status="${s}" class="${s === status ? 'on' : ''}"><i class="${ST_CLASS[s]}"></i>${s}</button>`).join('')}</div></div>
+        <div class="field" id="f-progress-wrap">進み具合（だいたいで大丈夫です）<div class="seg" id="f-progress">${PROGRESS_STEPS.map(v => `<button type="button" data-progress="${v}" class="${v === progress ? 'on' : ''}">${v}%</button>`).join('')}</div></div>
+        <label>メモ<textarea name="memo" rows="3">${esc(t.memo)}</textarea></label>
+        ${t.id ? `<div class="note">最終更新 ${esc(ago(t.updatedAt))}（${esc(nameOf(t.updatedBy))}）${t.source && t.source !== '手動' ? `・${esc(t.source)}` : ''}</div>` : ''}
+        <div class="err" id="f-err" hidden></div>
+        <div class="foot">
+          ${t.id ? `<button type="button" class="btn danger" id="f-del">${ICON.trash}削除</button>` : ''}
+          <span class="sp"></span>
+          <button type="button" class="btn ghost" data-act="close">キャンセル</button>
+          <button type="submit" class="btn primary">保存</button>
+        </div>
+      </form>`;
+
+    openDialog(html, async form => {
+      const input = {
+        id: t.id || '',
+        title: form.title.value, projectId: form.projectId.value, phaseId: form.phaseId.value,
+        assignee: Array.from(form.querySelectorAll('input[name=assignees]:checked')).map(x => x.value).join(','),
+        start: form.start.value, due: form.due.value, status, progress: status === '進行中' ? progress : '', memo: form.memo.value,
+      };
+      if (input.start && input.due && input.start > input.due) { showErr('開始日が期限より後になっています。'); return; }
+      if (c.minutesKey) return save('apiMinutesAction', [c.minutesKey, 'task', input, c.from.replace(/^議事録: /, '')], 'タスクにしました', () => { removeCandidate(c.minutesKey); });
+      return save('apiSaveTask', [input], t.id ? '保存しました' : '追加しました');
+    });
+
+    const form = dlg.querySelector('form');
+    dlg.querySelector('#f-assignees').addEventListener('change', e => { e.target.closest('.chip').classList.toggle('on', e.target.checked); });
+    const syncProgress = () => { dlg.querySelector('#f-progress-wrap').hidden = status !== '進行中'; };
+    syncProgress();
+    form.projectId.addEventListener('change', () => { form.phaseId.innerHTML = phaseOpts(form.projectId.value, currentPhase(form.projectId.value)); });
+    dlg.querySelector('#f-status').addEventListener('click', e => {
+      const b = e.target.closest('button[data-status]');
+      if (!b) return;
+      status = b.dataset.status;
+      dlg.querySelectorAll('#f-status button').forEach(x => x.classList.toggle('on', x === b));
+      syncProgress();
+    });
+    dlg.querySelector('#f-progress').addEventListener('click', e => {
+      const b = e.target.closest('button[data-progress]');
+      if (!b) return;
+      progress = Number(b.dataset.progress);
+      dlg.querySelectorAll('#f-progress button').forEach(x => x.classList.toggle('on', x === b));
+    });
+    const del = dlg.querySelector('#f-del');
+    if (del) del.addEventListener('click', () => {
+      if (!confirm(`「${t.title}」を削除します。よろしいですか？`)) return;
+      save('apiDeleteTask', [t.id], '削除しました');
+    });
+  }
+
+  function projectDialog(project) {
+    const D = S.D;
+    const p = Object.assign({ name: '', owner: D.memberBy[D.raw.me] ? D.raw.me : '', start: D.today, due: '', state: '進行中', memo: '' }, project);
+    let phases = p.id ? D.phases.filter(f => f.projectId === p.id).map(f => ({ id: f.id, name: f.name })) : TEMPLATES['動画制作'].map(name => ({ id: '', name }));
+
+    const phaseList = () => phases.map((f, i) => `
+      <div class="pe" data-i="${i}">
+        <span>${i + 1}</span>
+        <input value="${esc(f.name)}" data-phase-name="${i}" maxlength="40" aria-label="工程${i + 1}の名前">
+        <div class="ops">
+          <button type="button" data-move="-1" aria-label="上へ" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button type="button" data-move="1" aria-label="下へ" ${i === phases.length - 1 ? 'disabled' : ''}>↓</button>
+          <button type="button" data-remove aria-label="削除">×</button>
+        </div>
+      </div>`).join('');
+
+    const html = `
+      <form class="dlg" method="dialog">
+        <h3>${p.id ? 'プロジェクトを編集' : 'プロジェクトを作る'}</h3>
+        <label>プロジェクト名<input name="name" value="${esc(p.name)}" required maxlength="80"></label>
+        <div class="row2">
+          <label>責任者<select name="owner"><option value="">未設定</option>${D.members.map(m => `<option value="${esc(m.email)}"${m.email === p.owner ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
+          <label>状態<select name="state">${['進行中', '保留', '完了'].map(s => `<option${s === p.state ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+        </div>
+        <div class="row2">
+          <label>開始日<input type="date" name="start" value="${esc(p.start)}"></label>
+          <label>期限<input type="date" name="due" value="${esc(p.due)}"></label>
+        </div>
+        <div class="note" style="margin-top:-6px">開始日と期限があると、「今日時点の目安」と比べて「順調／遅れ気味」を自動で判定します。</div>
+        <div class="field">工程（上から順に進む）
+          ${p.id ? '' : `<div class="tmpl">ひな形: ${Object.keys(TEMPLATES).map(k => `<button type="button" class="btn ghost" data-tmpl="${esc(k)}">${esc(k)}</button>`).join('')}</div>`}
+          <div class="phase-edit" id="f-phases">${phaseList()}</div>
+          <div><button type="button" class="btn ghost" id="f-add-phase">${ICON.plus}工程を追加</button></div>
+        </div>
+        <label>メモ<textarea name="memo" rows="2">${esc(p.memo)}</textarea></label>
+        <div class="err" id="f-err" hidden></div>
+        <div class="foot">
+          ${p.id && canDeleteProject(p) ? `<button type="button" class="btn danger" id="f-del-project">${ICON.trash}このプロジェクトを削除</button>` : ''}
+          <span class="sp"></span>
+          <button type="button" class="btn ghost" data-act="close">キャンセル</button>
+          <button type="submit" class="btn primary">保存</button>
+        </div>
+      </form>`;
+
+    openDialog(html, form => {
+      const input = {
+        id: p.id || '', name: form.name.value, owner: form.owner.value, state: form.state.value,
+        start: form.start.value, due: form.due.value, memo: form.memo.value, phases,
+      };
+      return save('apiSaveProject', [input], p.id ? '保存しました' : 'プロジェクトを作りました', snap => {
+        if (!p.id) {
+          const made = snap.projects.find(x => x.name === input.name.trim() && !D.projectBy[x.id]);
+          if (made) { S.projectId = made.id; S.view = 'projects'; }
+        }
+      });
+    });
+
+    const delBtn = dlg.querySelector('#f-del-project');
+    if (delBtn) delBtn.addEventListener('click', () => {
+      const st = D.stats[p.id];
+      const n = st ? st.tasks.length : 0;
+      if (!confirm(`プロジェクト「${p.name}」を削除します。\n工程と、タスク${n}件もまとめて削除されます。\n\n間違えたときは、${Math.round(UNDO_MS / 1000)}秒以内なら「元に戻す」、その後も30日間は「削除したプロジェクト」から戻せます。`)) return;
+      save('apiDeleteProject', [p.id], `「${p.name}」を削除しました`, snap => {
+        if (S.projectId === p.id) S.projectId = '';
+        S.undo = snap.undo || '';
+      });
+    });
+    const box = dlg.querySelector('#f-phases');
+    const redraw = () => { box.innerHTML = phaseList(); };
+    box.addEventListener('input', e => {
+      const i = e.target.dataset.phaseName;
+      if (i != null) phases[i].name = e.target.value;
+    });
+    box.addEventListener('click', e => {
+      const row = e.target.closest('.pe');
+      if (!row) return;
+      const i = Number(row.dataset.i);
+      if (e.target.dataset.move) {
+        const j = i + Number(e.target.dataset.move);
+        [phases[i], phases[j]] = [phases[j], phases[i]];
+        redraw();
+      } else if (e.target.hasAttribute('data-remove')) {
+        phases.splice(i, 1);
+        redraw();
+      }
+    });
+    dlg.querySelector('#f-add-phase').addEventListener('click', () => {
+      phases.push({ id: '', name: '' });
+      redraw();
+      box.querySelector(`[data-phase-name="${phases.length - 1}"]`).focus();
+    });
+    dlg.querySelectorAll('[data-tmpl]').forEach(b => b.addEventListener('click', () => {
+      phases = TEMPLATES[b.dataset.tmpl].map(name => ({ id: '', name }));
+      redraw();
+    }));
+  }
+
+  /** 画面側の判定（本当の確認は台帳係が行う） */
+  function canDeleteProject(p) {
+    const D = S.D;
+    const me = D.memberBy[D.raw.me];
+    return !!D.raw.ledgerUrl || p.owner === D.raw.me || (!!me && me.role === '管理者');
+  }
+
+  function trashDialog() {
+    const list = S.D.raw.trash || [];
+    openDialog(`
+      <div class="list-dlg">
+        <h3>削除したプロジェクト</h3>
+        <div class="note" style="color:var(--faint);font-size:12px;margin-bottom:6px">削除してから30日間は、工程・タスクごと元に戻せます。</div>
+        ${list.map(x => `
+          <div class="trash-row">
+            <div><b>${esc(x.name)}</b><small>${md(x.at)} ${hmFmt.format(new Date(x.at))} に ${esc(nameOf(x.by))} が削除・タスク${x.tasks}件</small></div>
+            <button class="btn" data-act="restore-project" data-batch="${esc(x.batch)}">元に戻す</button>
+          </div>`).join('') || '<div class="empty">ありません</div>'}
+        <div class="dlg"><div class="foot"><span class="sp"></span><button type="button" class="btn" data-act="close">閉じる</button></div></div>
+      </div>`, null);
+  }
+
+  function listDialog(kind) {
+    const D = S.D;
+    let title, ts;
+    if (kind === 'overdue') { title = '期限切れのタスク'; ts = D.tasks.filter(t => t.overdue && D.isLive(t)); }
+    else if (kind === 'stalled') { title = `${STALL_DAYS}日以上止まっているタスク`; ts = D.tasks.filter(t => t.stalled && D.isLive(t)); }
+    else {
+      title = 'この7日で完了したタスク';
+      const ids = new Set(D.hist.filter(h => h.at >= D.t0 && h.kind === '状態' && h.to === '完了').map(h => h.taskId));
+      ts = D.tasks.filter(t => ids.has(t.id) && t.status === '完了');
+    }
+    ts.sort(taskSort);
+    openDialog(`
+      <div class="list-dlg">
+        <h3>${title}（${ts.length}件）</h3>
+        <div class="tasks">${ts.map(t => taskRow(t, { showProject: true })).join('') || '<div class="empty">ありません</div>'}</div>
+        <div class="dlg"><div class="foot"><span class="sp"></span><button type="button" class="btn" data-act="close">閉じる</button></div></div>
+      </div>`, null);
+  }
+
+  /* ================= 保存 ================= */
+  function showErr(text) {
+    const err = dlg.querySelector('#f-err');
+    if (err) { err.textContent = text; err.hidden = false; } else toast(text);
+  }
+
+  async function save(fn, args, message, after) {
+    if (S.saving) return;
+    S.saving = true;
+    const err = dlg.querySelector('#f-err');
+    dlg.querySelectorAll('.foot button').forEach(b => { b.disabled = true; });
+    setStatus('保存中…', 'busy');
+    try {
+      const snap = await call(fn, ...args);
+      S.undo = '';
+      if (after) after(snap);
+      closeDialog();
+      apply(snap);
+      if (S.undo) toast(message, { label: '元に戻す', act: 'undo-delete', batch: S.undo });
+      else toast(message);
+    } catch (e) {
+      if (err && dlg.open) { err.textContent = errText(e); err.hidden = false; }
+      else toast(errText(e));
+      setStatus('保存できませんでした', 'error');
+    } finally {
+      S.saving = false;
+      dlg.querySelectorAll('.foot button').forEach(b => { b.disabled = false; });
+    }
+  }
+
+  async function quickSave(id, patch) {
+    const t = S.D.taskBy[id];
+    if (!t || S.saving) return;
+    const input = Object.assign({ id: t.id, title: t.title, projectId: t.projectId, phaseId: t.phaseId, assignee: t.assignee, start: t.start, due: t.due, status: t.status, progress: t.progress, memo: t.memo }, patch);
+    if (input.status === '進行中' && !input.progress) input.progress = 10;
+    await save('apiSaveTask', [input], `「${t.title}」を${patch.status || `${patch.progress}%`}にしました`);
+  }
+
+  function removeCandidate(key) {
+    if (S.minutes && S.minutes.items) S.minutes.items = S.minutes.items.filter(x => x.key !== key);
+  }
+
+  /* ================= 読み込み・自動更新 ================= */
+  function apply(snap) {
+    S.raw = snap;
+    S.D = derive(snap);
+    render();
+    setStatus(`最終更新 ${hmFmt.format(new Date())}`);
+  }
+
+  async function load(first) {
+    try {
+      const snap = await call('apiLoad');
+      if (first) {
+        const me = snap.members.find(m => m.email === snap.me);
+        S.view = me && me.role !== '管理者' ? 'mine' : 'overview';
+      }
+      apply(snap);
+      if (first && snap.minutesEnabled) loadMinutes();
+    } catch (e) {
+      if (first) {
+        document.getElementById('app').innerHTML = `<div class="fatal">${esc(errText(e))}</div>`;
+        document.getElementById('tabs').innerHTML = '';
+      }
+      setStatus('読み込めませんでした', 'error');
+    }
+  }
+
+  async function poll() {
+    if (document.hidden || dlg.open || S.saving || !S.raw) return;
+    try {
+      const v = await call('apiVersion');
+      if (v !== S.raw.version && !dlg.open && !S.saving) {
+        await load(false);
+        if (S.minutes) { S.minutes = null; if (S.view === 'minutes') render(); else loadMinutes(); }
+      } else {
+        setStatus(`最終更新 ${hmFmt.format(new Date())}`);
+      }
+    } catch (e) {
+      setStatus('接続が切れています', 'error');
+    }
+  }
+
+  function setStatus(text, cls) {
+    const el = document.getElementById('status');
+    el.textContent = text;
+    el.className = `status${cls ? ` ${cls}` : ''}`;
+  }
+
+  let toastTimer = 0;
+  /** action = {label, act, batch} を渡すと、ボタン付き（元に戻すなど）で長めに出す */
+  function toast(text, action) {
+    const el = document.getElementById('toast');
+    el.innerHTML = `<span>${esc(text)}</span>` +
+      (action ? `<button data-act="${esc(action.act)}" data-batch="${esc(action.batch)}">${esc(action.label)}</button>` : '');
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, action ? UNDO_MS : 2600);
+  }
+  const hideToast = () => { document.getElementById('toast').hidden = true; };
+
+  /* ================= 操作 ================= */
+  document.addEventListener('click', e => {
+    hc.hidden = true;
+    // 選択のチェック（行の左端のどこを押してもよい。Shift で範囲選択）
+    const selBox = e.target.closest('.t-sel, .g-sel');
+    if (selBox) {
+      const input = selBox.querySelector('input');
+      if (e.target !== input) { e.preventDefault(); input.checked = !input.checked; }
+      if (input.dataset.sel) onSelect(input.dataset.sel, input.checked, e.shiftKey);
+      else {
+        input.dataset.selGroup.split(',').forEach(id => (input.checked ? S.sel.add(id) : S.sel.delete(id)));
+        render();
+      }
+      return;
+    }
+    const tab = e.target.closest('[data-view]');
+    if (tab) { S.view = tab.dataset.view; S.sel.clear(); S.gantt.scroll = null; render(); window.scrollTo(0, 0); return; }
+    const el = e.target.closest('[data-act]');
+    const stop = e.target.closest('[data-stop]');
+    if (stop && (!el || !stop.contains(el))) return; // 行の中のボタン群の余白を押しても編集画面は開かない
+    if (!el) return;
+    const act = el.dataset.act;
+    const D = S.D;
+    if (act === 'close') { closeDialog(); return; }
+    if (!D) return;
+    if (act === 'open-project' || act === 'pick-project') { if (S.projectId !== el.dataset.id) S.sel.clear(); S.projectId = el.dataset.id; S.view = 'projects'; render(); if (act === 'open-project') window.scrollTo(0, 0); }
+    else if (act === 'open-member' || act === 'pick-member') {
+      if (S.memberEmail !== el.dataset.email) S.sel.clear();
+      S.memberEmail = el.dataset.email;
+      S.view = S.memberEmail && S.memberEmail === D.raw.me && act === 'open-member' ? 'mine' : 'members';
+      render();
+      if (act === 'open-member') window.scrollTo(0, 0);
+    }
+    else if (act === 'go-archive') { S.view = 'archive'; S.sel.clear(); render(); window.scrollTo(0, 0); }
+    else if (act === 'edit-task') { const t = D.taskBy[el.dataset.id]; if (t) { closeDialog(); taskDialog(t); } }
+    else if (act === 'new-task') taskDialog({ projectId: el.dataset.project || '', phaseId: el.dataset.phase || '', assignee: el.dataset.assignee || '' });
+    else if (act === 'new-project') projectDialog();
+    else if (act === 'edit-project') projectDialog(D.projectBy[el.dataset.id]);
+    else if (act === 'list') listDialog(el.dataset.list);
+    else if (act === 'bulk-status') bulkSave({ status: el.dataset.status });
+    else if (act === 'bulk-progress') bulkSave({ status: '進行中', progress: Number(el.dataset.progress) });
+    else if (act === 'sel-clear') { S.sel.clear(); S.lastSel = ''; render(); }
+    else if (act === 'g-project') { S.gantt.projectId = el.dataset.id; S.gantt.scroll = null; render(); }
+    else if (act === 'g-scale') { S.gantt.scale = el.dataset.scale; S.gantt.scroll = null; render(); }
+    else if (act === 'g-today') { S.gantt.scroll = null; afterGantt(); }
+    else if (act === 'trash') trashDialog();
+    else if (act === 'restore-project' || act === 'undo-delete') {
+      hideToast();
+      save('apiRestoreProject', [el.dataset.batch], '元に戻しました');
+    }
+    else if (act === 'quick-status') quickSave(el.dataset.id, { status: el.dataset.status });
+    else if (act === 'quick-progress') quickSave(el.dataset.id, { status: '進行中', progress: Number(el.dataset.progress) });
+    else if (act === 'minutes-task') {
+      const it = S.minutes.items.find(x => x.key === el.dataset.key);
+      if (!it) return;
+      const text = [it.title, it.body].filter(Boolean).join(': ');
+      const short = text.split(/[。\n]/)[0].slice(0, 60);
+      // 会議名にプロジェクト名が入っていれば、そのプロジェクトを最初から選んでおく
+      const flat = x => String(x).replace(/[\s　]/g, '');
+      const guess = D.active.find(p => flat(it.meetingTitle).indexOf(flat(p.name)) >= 0);
+      taskDialog({ title: short, assignee: it.assignee, memo: text === short ? '' : text, projectId: guess ? guess.id : '' },
+        { minutesKey: it.key, from: `議事録: ${it.meetingTitle} ${md(it.start)}` });
+    }
+    else if (act === 'minutes-skip') {
+      const key = el.dataset.key;
+      save('apiMinutesAction', [key, 'skip', null, ''], '見送りました', () => removeCandidate(key));
+    }
+  });
+
+  dlg.addEventListener('submit', e => {
+    e.preventDefault();
+    if (dlgSubmit) dlgSubmit(e.target);
+  });
+  dlg.addEventListener('click', e => { if (e.target === dlg) closeDialog(); }); // 外側クリックで閉じる
+
+  // ツールチップ（マウスでもキーボードでも）
+  const tip = document.getElementById('tip');
+  function showTip(el) {
+    const text = el.getAttribute('data-tip');
+    if (!text) return;
+    tip.textContent = text;
+    tip.hidden = false;
+    const r = el.getBoundingClientRect();
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = `${clamp(r.left + r.width / 2 - w / 2, 8, window.innerWidth - w - 8)}px`;
+    tip.style.top = `${r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8}px`;
+  }
+  document.addEventListener('mouseover', e => { const el = e.target.closest('[data-tip]'); if (el) showTip(el); else tip.hidden = true; });
+  document.addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); if (el) showTip(el); });
+  document.addEventListener('scroll', () => { tip.hidden = true; }, true);
+
+  // ガントチャートの詳細カード（マウスを乗せるだけで出る）
+  const hc = document.getElementById('hc');
+  let hcKey = '';
+  function placeHc(ev) {
+    const w = hc.offsetWidth, h = hc.offsetHeight;
+    let left = ev.clientX + 16, top = ev.clientY + 16;
+    if (left + w > window.innerWidth - 8) left = ev.clientX - w - 16;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, ev.clientY - h - 16);
+    hc.style.left = `${Math.max(8, left)}px`;
+    hc.style.top = `${top}px`;
+  }
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest('[data-hc]');
+    if (!el || !S.D || dlg.open) { hc.hidden = true; hcKey = ''; return; }
+    const key = el.getAttribute('data-hc');
+    if (key !== hcKey) {
+      const html = hcHtml(key);
+      if (!html) { hc.hidden = true; return; }
+      hc.innerHTML = html;
+      hcKey = key;
+    }
+    tip.hidden = true;
+    hc.hidden = false;
+    placeHc(e);
+  });
+  document.addEventListener('mousemove', e => { if (!hc.hidden) placeHc(e); });
+  document.addEventListener('mouseleave', () => { hc.hidden = true; hcKey = ''; });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !dlg.open && S.sel.size) { S.sel.clear(); S.lastSel = ''; render(); }
+  });
+
+  load(true);
+  setInterval(poll, POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+})();
+</script>
+</body>
+</html>

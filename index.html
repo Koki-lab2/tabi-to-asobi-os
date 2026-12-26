@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>tabi to asobi OS</title>
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="os.css">
+<style>
+html,body{height:100%}
+#app{display:flex;flex-direction:column;height:100dvh}
+header{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:6px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}
+.brand img{width:28px;height:28px}
+nav{display:flex;gap:2px;flex:1;overflow-x:auto}
+nav a{padding:8px 12px;text-decoration:none;color:var(--mute);border-bottom:3px solid transparent;white-space:nowrap;font-weight:600;font-size:15px}
+nav a[aria-current=page]{color:var(--ink);border-bottom-color:var(--blue)}
+.who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-left:auto}
+.who button{min-height:32px;font-size:13px;padding:0 10px}
+#frames{flex:1;min-height:0}
+iframe{width:100%;height:100%;border:0;display:block}
+@media(max-width:640px){nav{order:3;flex-basis:100%;justify-content:space-between}nav a{padding:8px 6px;font-size:14px}}
+#login{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:36px 28px;text-align:center;max-width:380px;width:100%}
+.card img{width:72px;height:72px}
+#gbtn{display:flex;justify-content:center;min-height:44px;margin-top:20px}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <div class="card">
+    <img src="favicon.png" alt="">
+    <h1>tabi to asobi OS</h1>
+    <p class="lead">舞うように、自由に。<br>社内メンバー専用です。</p>
+    <div id="gbtn"></div>
+    <p class="msg" id="loginMsg" hidden role="alert"></p>
+  </div>
+</div>
+<div id="app" hidden>
+  <header>
+    <div class="brand"><img src="favicon.png" alt="">tabi to asobi OS</div>
+    <nav id="nav">
+      <a href="#home">ホーム</a>
+      <a href="#minutes">議事録</a>
+      <a href="#progress">プロジェクト</a>
+      <a href="#mtg">MTG調整</a>
+    </nav>
+    <div class="who"><span id="who"></span><button type="button" id="logout">ログアウト</button></div>
+  </header>
+  <div id="frames"></div>
+</div>
+<script src="config.js"></script>
+<script src="os.js"></script>
+<script>
+(function () {
+  const PAGES = { home: 'home.html', minutes: 'minutes.html', progress: 'progress.html', mtg: 'mtg.html' };
+  const $ = id => document.getElementById(id);
+  let gsiReady = false;
+
+  function route() {
+    const key = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'home';
+    let frame = $(`f-${key}`);
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.id = `f-${key}`;
+      frame.title = key;
+      frame.src = PAGES[key];
+      $('frames').appendChild(frame);
+    }
+    [...$('frames').children].forEach(f => { f.hidden = f !== frame; });
+    document.querySelectorAll('#nav a').forEach(a => {
+      if (a.getAttribute('href') === `#${key}`) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+  }
+
+  function show() {
+    const s = OS.session();
+    $('login').hidden = !!s;
+    $('app').hidden = !s;
+    if (s) {
+      $('who').textContent = s.name;
+      route();
+    } else {
+      $('frames').innerHTML = '';
+      const notice = sessionStorage.getItem('tta_os_notice');
+      sessionStorage.removeItem('tta_os_notice');
+      message(notice);
+      loginButton();
+    }
+  }
+
+  function message(text) {
+    $('loginMsg').hidden = !text;
+    $('loginMsg').textContent = text || '';
+  }
+
+  function loginButton() {
+    if (!OS_CONFIG.CLIENT_ID) return message('ログインの準備がまだ終わっていません。管理者に連絡してください。');
+    if (!window.google || !google.accounts) return;
+    if (!gsiReady) {
+      gsiReady = true;
+      google.accounts.id.initialize({
+        client_id: OS_CONFIG.CLIENT_ID,
+        callback: async res => {
+          message('確認しています…');
+          try {
+            OS.save(await OS.login(res.credential));
+            message('');
+            show();
+          } catch (e) {
+            message(e.message);
+          }
+        },
+      });
+    }
+    google.accounts.id.renderButton($('gbtn'), { theme: 'outline', size: 'large', text: 'signin_with', locale: 'ja' });
+  }
+
+  $('logout').addEventListener('click', () => {
+    OS.clear();
+    if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+    show();
+  });
+  addEventListener('hashchange', () => { if (OS.session()) route(); });
+  addEventListener('storage', e => { if (e.key === OS.KEY) show(); });
+  window.onGsi = () => { if (!OS.session()) loginButton(); };
+  show();
+})();
+</script>
+<script src="https://accounts.google.com/gsi/client" async onload="onGsi()"></script>
+</body>
+</html>

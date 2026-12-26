@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base target="_blank">
+<title>tabi to asobi議事録</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --text: #1f1f1f;
+    --sub: #5f6368;
+    --faint: #80868b;
+    --line: #e3e3e3;
+    --detail: #f7f7f7;
+    --chip: #f1f3f4;
+    --btn: #e8eef7;
+    --btn-text: #1a4f8b;
+    --btn-hover: #dae4f3;
+    --accent: #1a73e8;
+    --aligned: #1e8e3e;
+    --discuss: #e37400;
+    --fresh: #fef7e0;
+    /* 事業の色 */
+    --cat-video: #2f6fd6;   --cat-video-bg: #e8f0fe;
+    --cat-craft: #c0581b;   --cat-craft-bg: #fcebdd;
+    --cat-journal: #1f8a5b; --cat-journal-bg: #e2f3e9;
+    --cat-none: #9aa0a6;    --cat-none-bg: #f1f3f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1f1f1f;
+      --text: #e8eaed;
+      --sub: #bdc1c6;
+      --faint: #9aa0a6;
+      --line: #3c4043;
+      --detail: #262729;
+      --chip: #303134;
+      --btn: #26344a;
+      --btn-text: #aecbfa;
+      --btn-hover: #2f405b;
+      --accent: #8ab4f8;
+      --aligned: #81c995;
+      --discuss: #fdd663;
+      --fresh: #3b3522;
+      --cat-video: #8ab4f8;   --cat-video-bg: #1f3350;
+      --cat-craft: #f4a877;   --cat-craft-bg: #45291a;
+      --cat-journal: #81c995; --cat-journal-bg: #1e3a2a;
+      --cat-none: #80868b;    --cat-none-bg: #303134;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.7 "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+  }
+  a { color: inherit; }
+
+  header {
+    position: sticky; top: 0; z-index: 2;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+    padding: 14px 24px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0 8px 0 0; font-size: 17px; font-weight: 600; }
+  .search {
+    flex: 1 1 260px; max-width: 420px;
+    padding: 7px 12px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--text); font: inherit;
+  }
+  .search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .status { margin-left: auto; color: var(--faint); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--aligned); }
+  .status.error::before { background: #d93025; }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 16px 24px 48px; }
+  .empty { color: var(--sub); padding: 48px 0; text-align: center; }
+
+  .card { border: 1px solid var(--line); border-radius: 6px; margin-bottom: 10px; overflow: hidden; background: var(--bg); }
+  .card.fresh .row { background: var(--fresh); }
+  .row {
+    display: grid; grid-template-columns: 86px 1fr 32px; gap: 0 12px;
+    padding: 12px 16px 12px 20px; cursor: pointer;
+  }
+  .when .date { font-size: 15px; }
+  .when .time { color: var(--sub); font-size: 13px; line-height: 1.3; }
+  .title { font-size: 16px; font-weight: 500; line-height: 1.5; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 2px; color: var(--sub); font-size: 13px; }
+  .chip { background: var(--chip); border-radius: 6px; padding: 1px 9px; }
+  .count { display: inline-flex; align-items: center; gap: 3px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 6px;
+    background: var(--btn); color: var(--btn-text);
+    font-size: 13px; text-decoration: none;
+  }
+  .btn:hover { background: var(--btn-hover); }
+  .chev {
+    align-self: start; justify-self: end;
+    width: 28px; height: 28px; border: 0; border-radius: 50%;
+    background: none; color: var(--sub); cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .chev:hover { background: var(--chip); }
+  .chev svg { transition: transform .15s; }
+  .card:not(.open) .chev svg { transform: rotate(180deg); }
+  svg.icon { width: 14px; height: 14px; flex: none; }
+
+  .detail { display: none; background: var(--detail); border-top: 1px solid var(--line); padding: 18px 24px 22px 118px; }
+  .card.open .detail { display: block; }
+  .detail p { margin: 0; white-space: pre-line; color: var(--text); }
+
+  /* 左に「ひとことで」「話したこと」、右に「ネクストアクション」 */
+  .grid {
+    display: grid; gap: 22px 32px;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    grid-template-areas: "lead todo" "topics todo" "askone todo";
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+  }
+  .lead-area { grid-area: lead; }
+  .topics-area { grid-area: topics; }
+  .todo-area { grid-area: todo; }
+
+  .label {
+    display: flex; align-items: center; gap: 8px;
+    color: var(--sub); font-size: 12px; font-weight: 600; letter-spacing: .04em;
+    margin: 0 0 8px;
+  }
+  .label .n { background: var(--chip); color: var(--sub); border-radius: 10px; padding: 0 7px; font-weight: 500; }
+  .lead { font-size: 16px; font-weight: 600; line-height: 1.75; }
+  details.more { margin-top: 8px; }
+  details.more summary, .topic-list summary { cursor: pointer; list-style: none; }
+  details.more summary::-webkit-details-marker, .topic-list summary::-webkit-details-marker { display: none; }
+  details.more summary { color: var(--accent); font-size: 13px; }
+  details.more[open] summary { margin-bottom: 6px; }
+  details.more p { color: var(--sub); }
+
+  ol.topic-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  ol.topic-list li { border-bottom: 1px solid var(--line); }
+  .topic-list summary { display: flex; align-items: baseline; gap: 10px; padding: 9px 2px; }
+  .topic-list summary:hover .t { color: var(--accent); }
+  .topic-list .num {
+    flex: none; width: 20px; height: 20px; border-radius: 50%;
+    display: inline-grid; place-items: center; transform: translateY(3px);
+    background: var(--chip); color: var(--sub); font-size: 11px; font-weight: 600;
+  }
+  .topic-list .t { flex: 1; font-weight: 500; }
+  .topic-list .arrow { color: var(--faint); font-size: 11px; transition: transform .15s; }
+  .topic-list details[open] .arrow { transform: rotate(90deg); }
+  .topic-list details p { padding: 0 2px 12px 32px; color: var(--sub); }
+
+  .decisions { margin-top: 18px; }
+  .sub { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; margin: 8px 0 4px; }
+  .sub::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .sub.aligned::before { background: var(--aligned); }
+  .sub.discuss::before { background: var(--discuss); }
+  ul.dots { list-style: none; margin: 0; padding: 0; }
+  ul.dots li { position: relative; padding-left: 18px; margin: 4px 0; white-space: pre-line; }
+  ul.dots li::before { content: "・"; position: absolute; left: 0; color: var(--sub); }
+  ul.dots b { font-weight: 600; margin-right: .5em; }
+
+  .todo-box { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .owner-group + .owner-group { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .owner-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .avatar {
+    width: 24px; height: 24px; border-radius: 50%; flex: none;
+    display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 600;
+  }
+  .owner-name { font-weight: 600; }
+  .owner-count { margin-left: auto; color: var(--faint); font-size: 12px; }
+  ul.todo { list-style: none; margin: 0; padding: 0; }
+  ul.todo li { position: relative; padding-left: 22px; margin: 6px 0; font-size: 13.5px; line-height: 1.65; white-space: pre-line; }
+  ul.todo li::before {
+    content: ""; position: absolute; left: 2px; top: 5px;
+    width: 11px; height: 11px; border: 1.5px solid var(--faint); border-radius: 3px;
+  }
+  ul.todo b { font-weight: 600; }
+  .people { margin-top: 14px; }
+  .people .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .people .chip { font-size: 12px; color: var(--sub); }
+
+
+  /* Q&A（議事録の中から近い部分を探して表示する。外部には送らない） */
+  .ask-wrap { max-width: 1280px; margin: 16px auto 0; padding: 0 24px; }
+  .ask-box { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: var(--detail); }
+  .ask-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+  .ask-head b { font-size: 15px; }
+  .ask-head .ex { color: var(--faint); font-size: 12px; }
+  .ask-head .nlm { margin-left: auto; }
+  .ask-form { display: flex; gap: 8px; }
+  .ask-input {
+    flex: 1; min-width: 0; padding: 9px 12px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--text); font: inherit;
+  }
+  .ask-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .ask-go { border: 0; border-radius: 8px; padding: 0 18px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  .answers:empty { display: none; }
+  .answers { margin-top: 12px; }
+  .ans-sum { font-size: 13px; color: var(--sub); margin-bottom: 8px; }
+  .ans-sum small { display: block; color: var(--faint); font-size: 11.5px; }
+  .ans-list { display: grid; gap: 8px; }
+  .ans { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .ans-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--sub); margin-bottom: 4px; }
+  .kind { border-radius: 5px; padding: 0 7px; font-weight: 600; font-size: 11.5px; background: var(--chip); color: var(--sub); }
+  .kind.todo { background: #e8f0fe; color: #1a5fb4; }
+  .kind.decision { background: #e6f4ea; color: #1e8e3e; }
+  .kind.topic { background: #f3e8fd; color: #7b1fa2; }
+  .kind.lead { background: #fef3e0; color: #b06000; }
+  .ans-text { white-space: pre-line; font-size: 13.5px; line-height: 1.7; }
+  .ans-text mark { background: #fde68a; color: inherit; border-radius: 2px; padding: 0 1px; }
+  .ans-open { margin-left: auto; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; padding: 0; }
+  .ans-none { font-size: 13px; color: var(--sub); }
+  .askone-area { grid-area: askone; border-top: 1px dashed var(--line); padding-top: 14px; }
+  .askone-area .ask-form .ask-input { padding: 7px 10px; }
+  @media (prefers-color-scheme: dark) {
+    .kind.todo { background: #1f3350; color: #aecbfa; }
+    .kind.decision { background: #1e3a2a; color: #81c995; }
+    .kind.topic { background: #3a2548; color: #d7aefb; }
+    .kind.lead { background: #3b3022; color: #fdd663; }
+    .ans-text mark { background: #7a5c00; }
+  }
+
+  /* ===== 事業ラベル ===== */
+  .filter-wrap { max-width: 1280px; margin: 14px auto 0; padding: 0 24px; }
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .flabel { color: var(--sub); font-size: 12px; font-weight: 600; margin-right: 2px; }
+  .fbtn {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1.5px solid var(--line); border-radius: 999px; padding: 3px 12px;
+    background: var(--bg); color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .fbtn .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+  .fbtn .n { color: var(--faint); font-size: 12px; }
+  .fbtn:hover { border-color: var(--c, var(--sub)); }
+  .fbtn.on { border-color: var(--c, var(--text)); background: var(--cbg, var(--chip)); font-weight: 600; }
+  .legend { margin: 6px 0 0; color: var(--faint); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+  .legend .tag { transform: scale(.92); }
+
+  .card { position: relative; }
+  .stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; }
+  .tags { display: inline-flex; flex-wrap: wrap; gap: 5px; margin-left: 8px; vertical-align: 2px; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    border: 1.5px solid var(--c); border-radius: 999px; padding: 0 9px;
+    font-size: 11.5px; font-weight: 600; line-height: 1.6; white-space: nowrap;
+  }
+  .tag.main { background: var(--c); color: var(--bg); }
+  .tag.side { color: var(--c); background: transparent; }
+  .sample { font-size: 11px; color: var(--faint); border: 1px dashed var(--faint); border-radius: 5px; padding: 0 6px; margin-left: 6px; vertical-align: 2px; font-weight: 400; }
+
+  .mix { margin-bottom: 16px; }
+  .mixbar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--chip); max-width: 520px; }
+  .mixbar i { display: block; }
+  .mixbar i + i { border-left: 2px solid var(--detail); }
+  .mixlegend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12.5px; color: var(--sub); }
+  .mixlegend span { display: inline-flex; align-items: center; gap: 5px; }
+  .mixlegend .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+
+  .topic-list .num { background: var(--cbg); color: var(--c); }
+  .ttag { flex: none; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 0 8px; background: var(--cbg); color: var(--c); transform: translateY(-1px); }
+  ul.todo li::before { border-color: var(--c, var(--faint)); }
+  ul.todo .ttag { display: inline-block; margin-left: 6px; font-size: 10.5px; padding: 0 6px; }
+
+  #list[data-cat="video"]   .topic-list li:not(.c-video),
+  #list[data-cat="craft"]   .topic-list li:not(.c-craft),
+  #list[data-cat="journal"] .topic-list li:not(.c-journal),
+  #list[data-cat="video"]   ul.todo li:not(.c-video),
+  #list[data-cat="craft"]   ul.todo li:not(.c-craft),
+  #list[data-cat="journal"] ul.todo li:not(.c-journal) { opacity: .38; }
+
+  @media (max-width: 900px) {
+    .detail { padding: 16px 20px 20px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "lead" "todo" "topics" "askone"; grid-template-rows: auto; }
+  }
+
+  @media (max-width: 720px) {
+    header { padding: 12px 16px; }
+    .status { margin-left: 0; }
+    main { padding: 12px 16px 40px; }
+    .ask-wrap { padding: 0 16px; margin-top: 12px; }
+    .filter-wrap { padding: 0 16px; }
+    .tags { display: flex; margin: 4px 0 0; }
+    .ask-head .nlm { margin-left: 0; }
+    .row { grid-template-columns: 1fr 28px; padding: 12px 12px 12px 14px; }
+    .when { grid-column: 1; display: flex; gap: 8px; align-items: baseline; }
+    .head { grid-column: 1; }
+    .chev { grid-column: 2; grid-row: 1; }
+    .detail { padding: 14px 14px 18px; }
+  }
+</style>
+<meta name="robots" content="noindex,nofollow">
+<script src="config.js"></script>
+<script>window.OS_MAP = {"apiVersion": "notesVersion", "apiMeetings": "meetings"};</script>
+<script src="os.js"></script>
+</head>
+<body>
+<header>
+  <h1 id="siteTitle">tabi to asobi議事録</h1>
+  <input id="q" class="search" type="search" placeholder="会議名・主催者・担当者・キーワードで検索">
+  <a id="folder" class="btn" href="#" title="議事録が保存されているGoogleドライブのフォルダを開きます">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+    フォルダを開く
+  </a>
+  <div id="status" class="status">読み込み中</div>
+</header>
+<section class="ask-wrap">
+  <div class="ask-box">
+    <div class="ask-head">
+      <b>議事録に質問する</b>
+      <span class="ex">例:「〇〇さんのやることは？」「決まったことは？」</span>
+      <a class="btn nlm" href="https://notebooklm.google.com/">✦ NotebookLMでAIに聞く</a>
+    </div>
+    <form class="ask-form" data-scope="all">
+      <input class="ask-input" type="search" placeholder="知りたいことを入力してください" autocomplete="off">
+      <button class="ask-go" type="submit">探す</button>
+    </form>
+    <div class="answers"></div>
+  </div>
+</section>
+<section class="filter-wrap">
+  <div class="filters" id="filters"></div>
+  <div class="legend">
+    <span><span class="tag main" style="--c:var(--cat-video)">映像</span> 塗り＝主なテーマ</span>
+    <span><span class="tag side" style="--c:var(--cat-craft)">ものづくり</span> 線＝一緒に話したテーマ</span>
+    <span>会議を開くと、話題の番号がその事業の色に。主なテーマと違う話題には小さなラベルが付きます（灰色＝全体の話）</span>
+    <span>事業で絞り込むと、「議事録に質問する」もその事業の話から探します</span>
+  </div>
+</section>
+<main id="list"></main>
+
+<script>
+  const POLL_MS = 30000;
+  const state = { version: null, meetings: [], open: new Set(), fresh: new Set(), query: '', cat: '', loaded: false };
+  const norm = s => String(s || '').normalize('NFKC').toLowerCase();
+
+  /* ============ 事業ラベル（言葉のリストで自動判定。AIは使わない） ============ */
+  // 既定の言葉。台帳の「事業ラベル」シートに書けば、そちらが優先される（色は上から青・オレンジ・緑）
+  // words: その事業だけで使う言葉（1点）。weak: ほかの事業でも使う言葉（0.3点。単独では決め手にしない）
+  let CATS = [
+    { key: 'video', name: '映像制作', short: '映像',
+      words: ['動画', '映像', '撮影', 'シーン', '字幕', '音声', '収録', 'カメラ', 'オープニング', 'エピローグ', 'ダイジェスト', 'フェード', '視聴', 'カット', 'bgm', 'ナレーション'],
+      weak: ['チャプター', '編集', '構成'] },
+    { key: 'craft', name: 'ものづくり', short: 'ものづくり',
+      words: ['ものづくり', '着物リメイク', '着物', 'リメイク', 'アパレル', '帯', '羽織', '生地', '縫製', '仕立て', '洋服', '試作', '職人', '工房', '材料', 'パッケージ'],
+      weak: ['デザイン'] },
+    { key: 'journal', name: 'ジャーナルづくり', short: 'ジャーナル',
+      words: ['ジャーナル', 'ジャーナリング', 'ブックカバー', 'ノート', '手帳', '表紙', '製本', '冊子', '記事', '取材', '誌面', '原稿', '特集'],
+      weak: ['チャプター', '編集', '構成', 'デザイン', '質問', 'テーマ'] },
+  ];
+  let CAT = Object.fromEntries(CATS.map(c => [c.key, c]));
+  // 1文字の言葉は別の言葉の一部に出てくるので、その言葉を除いてから探す
+  const NOT_WORD = {
+    '帯': ['時間帯', '携帯', '帯同', '帯域', '一帯', '声帯', '連帯', '所帯', '世帯', '包帯', '地帯', '付帯'],
+    'ノート': ['ノートブック', 'ノートパソコン', 'ノートpc'], // NotebookLM（ノートブック）やパソコンの話はジャーナルではない
+  };
+
+  function applyCats(rows) {
+    if (!rows || !rows.length) return;
+    CATS = CATS.map((c, i) => {
+      const r = rows[i];
+      if (!r || !r.name) return c;
+      const words = r.words.length ? r.words : c.words;
+      return { key: c.key, name: r.name, short: r.short || r.name, words, weak: r.weak ? r.weak : c.weak };
+    });
+    CAT = Object.fromEntries(CATS.map(c => [c.key, c]));
+  }
+  const cvar = k => k ? `--c:var(--cat-${k});--cbg:var(--cat-${k}-bg)` : '--c:var(--cat-none);--cbg:var(--cat-none-bg)';
+
+  /** 事業ごとの点数。その事業だけの言葉は1点、ほかの事業でも使う言葉は0.3点 */
+  function scores(text) {
+    const t = norm(text);
+    const hits = list => (list || []).map(norm).filter(w => w && (NOT_WORD[w] || []).reduce((s, x) => s.split(x).join(' '), t).includes(w));
+    return CATS.map(c => {
+      const strong = hits(c.words), weak = hits(c.weak);
+      return { key: c.key, score: strong.length + 0.3 * weak.length, strong: strong.length, len: strong.join('').length };
+    }).filter(x => x.score > 0);
+  }
+
+  /** 会議全体の話題（会議名と要約の全文から）。はっきりした言葉が1つもなければ null */
+  function contextOf(m) {
+    const s = scores(`${m.title} ${m.headline || ''} ${m.overview || ''}`).filter(x => x.strong > 0);
+    if (!s.length) return null;
+    s.sort((a, b) => b.score - a.score);
+    return s.length > 1 && s[0].score === s[1].score ? null : s[0].key;
+  }
+
+  /**
+   * 文章がどの事業の話か。点数が一番高い事業（なければ null＝全体の話）。
+   * 同点のときや、ほかの事業でも使う言葉しか当たらないときは、会議全体の話題（ctx）を優先する。
+   */
+  function classify(text, ctx) {
+    const s = scores(text);
+    if (!s.length) return null;
+    const top = Math.max(...s.map(x => x.score));
+    if (top < 1 && ctx && s.some(x => x.key === ctx)) return ctx; // 「チャプター」だけ、などは会議の話題に合わせる
+    const cand = s.filter(x => x.score === top);
+    if (cand.length > 1 && ctx && cand.some(x => x.key === ctx)) return ctx;
+    cand.sort((a, b) => b.len - a.len); // それでも決まらなければ、長い（具体的な）言葉が当たったほう
+    return cand[0].key;
+  }
+
+  /** 台帳の「ラベル」欄（手直し用）: 「ものづくり」「映像, ジャーナル」（先頭が主）、「全体」でラベルなし */
+  function parseOverride(text) {
+    const parts = String(text || '').split(/[,、，\s]+/).map(x => x.trim()).filter(Boolean);
+    if (!parts.length) return null;
+    if (parts.some(p => /^(全体|なし)$/.test(p))) return [];
+    return parts.map(p => (CATS.find(c => c.name === p || c.short === p || c.key === p) || CATS.find(c => c.name.includes(p) || p.includes(c.short)) || {}).key)
+      .filter((k, i, a) => k && a.indexOf(k) === i);
+  }
+
+  /** 会議のラベル: 話題ごとに判定し、一番多い事業を「主」、ほかを「一緒に話した」にする。台帳の「ラベル」欄があればそれに従う */
+  function labels(m) {
+    if (m._labels) return m._labels;
+    const ctx = contextOf(m);
+    const topics = m.topics.filter(t => t.title || t.body).map(t => classify(`${t.title} ${t.body}`, ctx));
+    const steps = m.nextSteps.map(s => classify(`${s.title} ${s.body}`, ctx));
+    const count = {};
+    topics.forEach(k => { if (k) count[k] = (count[k] || 0) + 1; });
+    if (!Object.keys(count).length && ctx) count[ctx] = 1;
+    // 主なテーマ: 話題の数が一番多い事業。同数なら会議全体の話題に近いほう
+    const order = CATS.map(c => c.key).filter(k => count[k]);
+    let main = order.sort((a, b) => count[b] - count[a] || (b === ctx) - (a === ctx))[0] || null;
+    let side = CATS.map(c => c.key).filter(k => count[k] && k !== main);
+    const fixed = parseOverride(m.labelOverride);
+    if (fixed) { main = fixed[0] || null; side = fixed.slice(1); }
+    return (m._labels = { topics, steps, count, main, side, none: topics.filter(k => !k).length });
+  }
+
+  const tag = (k, kind) => `<span class="tag ${kind}" style="${cvar(k)}">${CAT[k].short}</span>`;
+  const ttag = k => `<span class="ttag" style="${cvar(k)}">${k ? CAT[k].short : '全体'}</span>`;
+
+  function renderFilters() {
+    const n = k => state.meetings.filter(m => { const L = labels(m); return L.main === k || L.side.includes(k); }).length;
+    document.getElementById('filters').innerHTML = `<span class="flabel">事業で見る</span>
+      <button class="fbtn${state.cat ? '' : ' on'}" data-cat="">すべて <span class="n">${state.meetings.length}</span></button>
+      ${CATS.map(c => `<button class="fbtn${state.cat === c.key ? ' on' : ''}" data-cat="${c.key}" style="${cvar(c.key)}"><span class="dot"></span>${c.name} <span class="n">${n(c.key)}</span></button>`).join('')}`;
+  }
+
+  const ICON = {
+    play: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4.5v15l12-7.5z" stroke-linejoin="round"/></svg>',
+    doc: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
+    note: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>',
+    list: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" stroke-linecap="round"/></svg>',
+    chev: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 15l6-6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+
+  /** Apps Script の関数を Promise で呼ぶ（ローカルプレビューでは見本データを返す） */
+  function call(name) {
+    return new Promise((resolve, reject) => {
+      if (window.google && google.script && google.script.run) {
+        google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[name]();
+      } else {
+        resolve(window.__PREVIEW__[name]());
+      }
+    });
+  }
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /** リンクは https:// のものだけ使う（台帳が書き換えられても、変なリンクを開かせないため） */
+  const safeUrl = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
+
+  const dayFmt = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', weekday: 'short' });
+  const timeFmt = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  function dayLabel(d) {
+    const p = Object.fromEntries(dayFmt.formatToParts(d).map(x => [x.type, x.value]));
+    return `${p.month}/${p.day}(${p.weekday})`;
+  }
+
+  async function load() {
+    try {
+      const res = await call('apiMeetings');
+      const before = new Set(state.meetings.map(m => m.id));
+      if (state.loaded) res.meetings.forEach(m => { if (!before.has(m.id)) state.fresh.add(m.id); });
+      if (!state.loaded && res.meetings.length) state.open.add(res.meetings[0].id);
+      applyCats(res.cats);
+      state.meetings = res.meetings;
+      state.version = res.version;
+      state.loaded = true;
+      document.getElementById('siteTitle').textContent = res.title;
+      document.title = res.title;
+      document.getElementById('folder').href = safeUrl(res.folderUrl) || '#';
+      state.notebookUrl = safeUrl(res.notebookUrl) || 'https://notebooklm.google.com/';
+      document.querySelectorAll('.nlm').forEach(a => { a.href = state.notebookUrl; });
+      searchIndex = null; // データが変わったら作り直す
+      render();
+      setStatus(`自動更新中・${timeFmt.format(new Date())} 時点`);
+    } catch (e) {
+      setStatus('読み込みに失敗しました', true);
+      if (!state.loaded) {
+        document.getElementById('list').innerHTML = `<div class="empty">${esc(((e && e.message) || '読み込みに失敗しました。再読み込みしてください。').replace(/^Error:\s*/, ''))}</div>`;
+      }
+    }
+  }
+
+  async function poll() {
+    try {
+      const v = await call('apiVersion');
+      if (v !== state.version) await load();
+      else setStatus(`自動更新中・${timeFmt.format(new Date())} 時点`);
+    } catch (e) {
+      setStatus('接続が切れました。再読み込みしてください', true);
+    }
+  }
+
+  function setStatus(text, isError) {
+    const el = document.getElementById('status');
+    el.textContent = text;
+    el.classList.toggle('error', Boolean(isError));
+  }
+
+  function haystack(m) {
+    const parts = [m.title, m.host, m.headline, m.overview, (m.participants || []).join(' ')];
+    m.topics.forEach(t => parts.push(t.title, t.body));
+    ['aligned', 'discuss', 'other'].forEach(k => m.decisions[k].forEach(x => parts.push(x.title, x.body)));
+    m.nextSteps.forEach(s => parts.push(s.owner, s.title, s.body));
+    return parts.join(' ').toLowerCase();
+  }
+
+  function render() {
+    const q = state.query.trim().toLowerCase();
+    const words = q ? q.split(/\s+/) : [];
+    renderFilters();
+    const list = state.meetings.filter(m => words.every(w => haystack(m).includes(w)))
+      .filter(m => { const L = labels(m); return !state.cat || L.main === state.cat || L.side.includes(state.cat); });
+    const el = document.getElementById('list');
+    el.dataset.cat = state.cat;
+    if (!list.length) {
+      el.innerHTML = `<div class="empty">${state.meetings.length
+        ? '該当する会議がありません'
+        : 'まだ会議がありません。会議が終わってから15〜30分ほどで、ここに自動で追加されます。'}</div>`;
+      return;
+    }
+    el.innerHTML = list.map(card).join('');
+  }
+
+  function card(m) {
+    const d = new Date(m.start);
+    const open = state.open.has(m.id);
+    const L0 = m.links || {};
+    const L = { recording: safeUrl(L0.recording), transcript: safeUrl(L0.transcript), doc: safeUrl(L0.doc) };
+    const buttons = [
+      L.recording && `<a class="btn" href="${esc(L.recording)}">${ICON.play}録画</a>`,
+      L.transcript && `<a class="btn" href="${esc(L.transcript)}">${ICON.doc}文字起こし</a>`,
+      L.doc && `<a class="btn" href="${esc(L.doc)}">${ICON.note}要約ドキュメント</a>`,
+    ].filter(Boolean).join('');
+    const Lb = labels(m);
+    // 左端の帯は1色: 主なテーマ（話題の数が一番多い事業）の色。どれにも当てはまらなければ灰色
+    const stripe = `<div class="stripe" style="background:var(--cat-${Lb.main || 'none'})"></div>`;
+    const tags = [Lb.main && tag(Lb.main, 'main'), ...Lb.side.map(k => tag(k, 'side'))].filter(Boolean).join('');
+    return `
+      <article class="card${open ? ' open' : ''}${state.fresh.has(m.id) ? ' fresh' : ''}" data-id="${esc(m.id)}">
+        ${stripe}
+        <div class="row">
+          <div class="when"><div class="date">${dayLabel(d)}</div><div class="time">${timeFmt.format(d)}</div></div>
+          <div class="head">
+            <div class="title">${esc(m.title)}${m.sample ? '<span class="sample">架空の見本</span>' : ''}${tags ? `<span class="tags">${tags}</span>` : ''}</div>
+            <div class="meta">
+              <span>${esc(m.host)}</span>
+              <span class="chip">${m.source === 'zoom' ? 'Zoom' : 'Meet'}</span>
+              <span class="count">${ICON.list}${m.nextSteps.length}件</span>
+            </div>
+            ${buttons ? `<div class="actions">${buttons}</div>` : ''}
+          </div>
+          <button class="chev" aria-label="開閉">${ICON.chev}</button>
+        </div>
+        <div class="detail">${open ? detail(m) : ''}</div>
+      </article>`;
+  }
+
+  const GENERIC_HEADLINE = /^(meeting summary|会議の要約|ミーティングの要約)/i;
+  const AVATAR_COLORS = ['#1a73e8', '#188038', '#e37400', '#a142f4', '#d93025', '#007b83'];
+
+  function sentences(text) {
+    return (String(text || '').match(/[^。！？!?\n]+[。！？!?]?/g) || []).map(x => x.trim()).filter(Boolean);
+  }
+
+  function avatarColor(name) {
+    let h = 0;
+    for (const c of name) h = (h * 31 + c.codePointAt(0)) >>> 0;
+    return AVATAR_COLORS[h % AVATAR_COLORS.length];
+  }
+
+  /** ネクストアクションを担当者ごとにまとめる（出てきた順） */
+  function groupByOwner(steps) {
+    const groups = [];
+    steps.forEach(s => {
+      const name = s.owner || '担当未定';
+      let g = groups.find(x => x.name === name);
+      if (!g) groups.push(g = { name, items: [] });
+      g.items.push(s);
+    });
+    return groups;
+  }
+
+  function detail(m) {
+    // ひとことで: 要旨があればそれ、なければ要約の最初の1文
+    const rest = sentences(m.overview);
+    const hasHeadline = m.headline && !GENERIC_HEADLINE.test(m.headline);
+    const lead = hasHeadline ? m.headline : (rest.shift() || '');
+    const Lb = labels(m);
+    const parts = [...CATS.map(c => c.key).filter(k => Lb.count[k]).map(k => [k, Lb.count[k]]), ...(Lb.none ? [[null, Lb.none]] : [])];
+    const mixHtml = parts.length ? `
+        <div class="mix">
+          <div class="label">この会議で話した事業</div>
+          <div class="mixbar">${parts.map(([k, n]) => `<i style="flex:${n};background:var(--cat-${k || 'none'})"></i>`).join('')}</div>
+          <div class="mixlegend">${parts.map(([k, n]) => `<span style="${cvar(k)}"><span class="dot"></span>${k ? CAT[k].name : '全体の話'} ${n}件${k && k === Lb.main ? '（主）' : ''}</span>`).join('')}</div>
+        </div>` : '';
+    const leadHtml = `
+      <section class="lead-area">${mixHtml}
+        <div class="label">ひとことで</div>
+        <p class="lead">${esc(lead || '（要約なし）')}</p>
+        ${rest.length ? `<details class="more"><summary>要約の全文を読む</summary><p>${esc(rest.join(''))}</p></details>` : ''}
+      </section>`;
+
+    const topics = m.topics.filter(t => t.title || t.body);
+    const dec = m.decisions;
+    const hasDecisions = dec.aligned.length || dec.discuss.length || dec.other.length;
+    const topicsHtml = `
+      <section class="topics-area">
+        ${topics.length ? `
+          <div class="label">話したこと <span class="n">${topics.length}</span></div>
+          <ol class="topic-list">${topics.map((t, i) => `
+            <li class="c-${Lb.topics[i] || 'none'}" style="${cvar(Lb.topics[i])}"><details>
+              <summary><span class="num">${i + 1}</span><span class="t">${esc(t.title || t.body.slice(0, 40))}</span>${Lb.topics[i] !== Lb.main ? ttag(Lb.topics[i]) : ''}<span class="arrow">▶</span></summary>
+              ${t.body ? `<p>${esc(t.body)}</p>` : ''}
+            </details></li>`).join('')}
+          </ol>` : ''}
+        ${hasDecisions ? `
+          <div class="decisions">
+            <div class="label">決定事項</div>
+            ${[['aligned', '調整済み'], ['discuss', 'さらなる議論が必要'], ['other', '']].map(([key, name]) => !dec[key].length ? '' : `
+              ${name ? `<div class="sub ${key}">${name}</div>` : ''}
+              <ul class="dots">${dec[key].map(x => `<li>${x.title ? `<b>${esc(x.title)}</b>` : ''}${esc(x.body)}</li>`).join('')}</ul>`).join('')}
+          </div>` : ''}
+      </section>`;
+
+    const groups = groupByOwner(m.nextSteps);
+    const todoHtml = `
+      <aside class="todo-area">
+        <div class="label">ネクストアクション <span class="n">${m.nextSteps.length}</span></div>
+        <div class="todo-box">
+          ${groups.length ? groups.map(g => `
+            <div class="owner-group">
+              <div class="owner-head">
+                <span class="avatar" style="background:${avatarColor(g.name)}">${esc([...g.name][0])}</span>
+                <span class="owner-name">${esc(g.name)}</span>
+                <span class="owner-count">${g.items.length}件</span>
+              </div>
+              <ul class="todo">${g.items.map(s => { const k = Lb.steps[m.nextSteps.indexOf(s)]; return `<li class="c-${k || 'none'}" style="${cvar(k)}">${s.title ? `<b>${esc(s.title)}</b>：` : ''}${esc(s.body)}${k && k !== Lb.main ? ttag(k) : ''}</li>`; }).join('')}</ul>
+            </div>`).join('') : '<p class="owner-count">ネクストアクションはありません</p>'}
+        </div>
+        ${m.participants && m.participants.length ? `
+          <div class="people">
+            <div class="label">参加者 <span class="n">${m.participants.length}</span></div>
+            <div class="chips">${m.participants.map(p => `<span class="chip">${esc(p)}</span>`).join('')}</div>
+          </div>` : ''}
+      </aside>`;
+
+    const askHtml = `
+      <section class="askone-area">
+        <div class="label">この会議に質問</div>
+        <form class="ask-form" data-scope="${esc(m.id)}">
+          <input class="ask-input" type="search" placeholder="例: だれが何をやる？ ／ 〇〇はどうなった？" autocomplete="off">
+          <button class="ask-go" type="submit">探す</button>
+        </form>
+        <div class="answers"></div>
+      </section>`;
+
+    return `<div class="grid">${leadHtml}${todoHtml}${topicsHtml}${askHtml}</div>`;
+  }
+
+  document.getElementById('list').addEventListener('click', e => {
+    if (e.target.closest('a')) return; // ボタンはそのままリンクとして開く
+    const row = e.target.closest('.row');
+    if (!row) return;
+    const cardEl = row.parentElement;
+    const id = cardEl.dataset.id;
+    const m = state.meetings.find(x => x.id === id);
+    state.fresh.delete(id);
+    cardEl.classList.remove('fresh');
+    if (state.open.has(id)) {
+      state.open.delete(id);
+      cardEl.classList.remove('open');
+    } else {
+      state.open.add(id);
+      cardEl.querySelector('.detail').innerHTML = detail(m);
+      cardEl.classList.add('open');
+    }
+  });
+
+
+  /* ============ Q&A: 議事録の中から質問に近い部分を探す（AIは使わない・外部に送らない） ============ */
+  let searchIndex = null;
+  const STOP_WORDS = ['について', 'に関して', 'に関する', 'どうなった', 'どうなってる', 'どうなっている', 'どうする', 'どうだった',
+    'でしたか', 'ましたか', 'ですか', 'ますか', '教えて', 'おしえて', '知りたい', 'とは', 'って', 'なに', '何', 'だれ', '誰',
+    'いつ', 'どこ', 'どれ', 'どんな', 'なぜ', 'の件', 'さん', 'くん', 'ちゃん', '様'];
+  const KIND_LABEL = { todo: 'ネクストアクション', decision: '決定事項', topic: '話したこと', lead: '要約' };
+
+
+  /** 2文字ずつの組（日本語は単語の区切りがないので2文字単位で比べる）。ひらがなだけの組は意味が薄いので除く */
+  function grams(text) {
+    const out = new Set();
+    const t = norm(text);
+    for (let i = 0; i < t.length - 1; i++) {
+      const g = t.slice(i, i + 2);
+      if (/[\s、。，．,.!?！？「」『』（）()・:：\/\-\[\]]/.test(g)) continue;
+      if (/^[぀-ゟ]{2}$/.test(g)) continue;
+      out.add(g);
+    }
+    return out;
+  }
+
+  function buildIndex() {
+    const items = [];
+    const add = (m, kind, text, extra) => {
+      const clean = String(text || '').trim();
+      if (clean) items.push(Object.assign({ m, kind, text: clean, g: grams(clean + ' ' + m.title) }, extra || {}));
+    };
+    state.meetings.forEach(m => {
+      const Lb = labels(m);
+      const headline = m.headline && !GENERIC_HEADLINE.test(m.headline) ? m.headline + '\n' : '';
+      add(m, 'lead', headline + (m.overview || ''), { cats: Lb.main ? [Lb.main] : [] });
+      m.topics.filter(t => t.title || t.body).forEach((t, i) => add(m, 'topic', t.title ? `${t.title}：${t.body}` : t.body, { cats: [Lb.topics[i]] }));
+      [['aligned', '調整済み'], ['discuss', 'さらなる議論が必要'], ['other', '']].forEach(([key, name]) =>
+        (m.decisions[key] || []).forEach(x => add(m, 'decision', x.title ? `${x.title}：${x.body}` : x.body, { sub: name, cats: [classify(`${x.title} ${x.body}`, Lb.main) || Lb.main] })));
+      m.nextSteps.forEach((x, i) => add(m, 'todo', `${x.owner ? `[${x.owner}] ` : ''}${x.title ? `${x.title}：` : ''}${x.body}`, { owner: x.owner, cats: [Lb.steps[i] || Lb.main] }));
+    });
+    const df = {};
+    items.forEach(it => it.g.forEach(g => { df[g] = (df[g] || 0) + 1; }));
+    return { items, df, n: items.length };
+  }
+
+  function searchMeetings(question, scope) {
+    if (!searchIndex) searchIndex = buildIndex();
+    let q = norm(question);
+    STOP_WORDS.forEach(w => { q = q.split(w).join(' '); });
+    const chunks = q.split(/[\s、。，．,.!?！？「」『』（）()・:：\/]+/).filter(c => c.length >= 2);
+    const qg = new Set();
+    chunks.forEach(c => grams(c).forEach(g => qg.add(g)));
+    if (!qg.size) return [];
+
+    const raw = norm(question);
+    const wantTodo = /やること|タスク|担当|todo|誰が|だれが|宿題|アクション|やる/.test(raw);
+    const wantDecision = /決ま|決定|合意|結論|方針/.test(raw);
+    const wantTopic = /話|議論|内容|相談/.test(raw);
+
+    const { items, df, n } = searchIndex;
+    const scored = [];
+    items.forEach(it => {
+      if (scope !== 'all' && it.m.id !== scope) return;
+      if (scope === 'all' && state.cat && !it.cats.includes(state.cat)) return;
+      let score = 0, hit = 0;
+      qg.forEach(g => { if (it.g.has(g)) { score += Math.log(1 + n / (df[g] || 1)); hit++; } });
+      if (!hit) return;
+      score *= 0.5 + hit / qg.size;                         // 質問の言葉を多く含むほど上
+      score /= 1 + Math.log(1 + it.text.length / 120);      // 長すぎる文章は少し下げる
+      if (wantTodo && it.kind === 'todo') score *= 1.8;
+      if (wantDecision && it.kind === 'decision') score *= 1.8;
+      if (wantDecision && it.kind === 'lead') score *= 1.2;
+      if (wantTopic && it.kind === 'topic') score *= 1.3;
+      if (it.owner) {
+        const o = norm(it.owner);
+        if (chunks.some(c => o.includes(c) || c.includes(o))) score += 5; // 担当者名が入っていれば強く優先
+      }
+      scored.push({ it, score });
+    });
+    if (!scored.length) return [];
+    scored.sort((a, b) => b.score - a.score || b.it.m.start.localeCompare(a.it.m.start));
+    const top = scored[0].score;
+    return scored.filter(x => x.score >= top * 0.3).slice(0, scope === 'all' ? 8 : 5).map(x => ({ ...x.it, qg }));
+  }
+
+  /** 質問の言葉と重なる部分に色を付ける */
+  function highlight(text, qg) {
+    const on = new Array(text.length).fill(false);
+    for (let i = 0; i < text.length - 1; i++) {
+      if (qg.has(norm(text.slice(i, i + 2)))) { on[i] = true; on[i + 1] = true; }
+    }
+    let html = '', open = false;
+    for (let i = 0; i < text.length; i++) {
+      if (on[i] && !open) { html += '<mark>'; open = true; }
+      if (!on[i] && open) { html += '</mark>'; open = false; }
+      html += esc(text[i]);
+    }
+    return html + (open ? '</mark>' : '');
+  }
+
+  function renderAnswers(box, question, scope) {
+    const results = searchMeetings(question, scope);
+    const nlm = `<a class="btn nlm" href="${esc(state.notebookUrl || 'https://notebooklm.google.com/')}">✦ NotebookLMでAIに聞く</a>`;
+    const within = scope === 'all' && state.cat ? `（${CAT[state.cat].name}の話から探しました）` : '';
+    if (!results.length) {
+      box.innerHTML = `<p class="ans-none">「${esc(question)}」に近い記録は見つかりませんでした${within}。別の言葉で試すか、AIに聞いてみてください。</p>${nlm}`;
+      return;
+    }
+    box.innerHTML = `
+      <div class="ans-sum">「${esc(question)}」に関係しそうな記録（${results.length}件）${within}
+        <small>AIの回答ではなく、議事録の中から近い部分を探して表示しています。文章で答えてほしいときは NotebookLM へ。</small>
+      </div>
+      <div class="ans-list">${results.map(r => `
+        <div class="ans">
+          <div class="ans-meta">
+            <span class="kind ${r.kind}">${KIND_LABEL[r.kind]}${r.sub ? `（${esc(r.sub)}）` : ''}</span>
+            ${scope === 'all' ? `<span>${dayLabel(new Date(r.m.start))} ${esc(r.m.title)}</span>
+            <button class="ans-open" type="button" data-open="${esc(r.m.id)}">この会議を開く ›</button>` : ''}
+          </div>
+          <div class="ans-text">${highlight(r.text, r.qg)}</div>
+        </div>`).join('')}
+      </div>`;
+  }
+
+  document.addEventListener('submit', e => {
+    const form = e.target.closest('.ask-form');
+    if (!form) return;
+    e.preventDefault();
+    const question = form.querySelector('.ask-input').value.trim();
+    const box = form.parentElement.querySelector('.answers');
+    if (!question) { box.innerHTML = ''; return; }
+    renderAnswers(box, question, form.dataset.scope);
+  });
+
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('.ans-open');
+    if (!btn) return;
+    const id = btn.dataset.open;
+    state.query = '';
+    document.getElementById('q').value = '';
+    state.open.add(id);
+    render();
+    const card = [...document.querySelectorAll('.card')].find(c => c.dataset.id === id);
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  document.getElementById('filters').addEventListener('click', e => {
+    const b = e.target.closest('.fbtn');
+    if (!b) return;
+    state.cat = b.dataset.cat;
+    render();
+    const box = document.querySelector('.ask-form[data-scope="all"]');
+    const q = box.querySelector('.ask-input').value.trim();
+    if (q) renderAnswers(box.parentElement.querySelector('.answers'), q, 'all'); // 絞り込みを変えたら答えも探し直す
+  });
+
+  document.getElementById('q').addEventListener('input', e => {
+    state.query = e.target.value;
+    render();
+  });
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  setInterval(() => { if (!document.hidden) poll(); }, POLL_MS);
+  load();
+</script>
+</body>
+</html>

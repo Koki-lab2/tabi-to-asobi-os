@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>ホーム</title>
+<link rel="stylesheet" href="os.css">
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:4px}
+.cards .panel{margin:0}
+ul{list-style:none;margin:0;padding:0}
+li{padding:10px 0;border-bottom:1px solid var(--line)}
+li:last-child{border-bottom:0}
+li b{display:block;font-weight:600}
+li small{color:var(--mute);font-size:13px}
+.bar{height:8px;border-radius:99px;background:var(--bluesoft);margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue)}
+.go-link{display:inline-block;margin-top:10px;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="hello">ホーム</h1>
+  <p class="lead">舞うように、自由に。生きた証を、資産に。</p>
+  <div class="cards">
+    <section class="panel"><h2>次のMTG</h2><div id="mtg" class="note">読み込み中…</div><a class="go-link" href="./#mtg" target="_parent">MTG調整を開く →</a></section>
+    <section class="panel"><h2>わたしのタスク</h2><div id="tasks" class="note">読み込み中…</div><a class="go-link" href="./#progress" target="_parent">プロジェクトを開く →</a></section>
+    <section class="panel"><h2>最近の議事録</h2><div id="notes" class="note">読み込み中…</div><a class="go-link" href="./#minutes" target="_parent">議事録を開く →</a></section>
+    <section class="panel"><h2>進行中のプロジェクト</h2><div id="projects" class="note">読み込み中…</div></section>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="os.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', weekday: 'short' });
+  const hm = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(new Date());
+  const day = s => fmt.format(new Date(s.length === 10 ? `${s}T00:00:00+09:00` : s));
+  const list = (items, empty) => items.length ? `<ul>${items.join('')}</ul>` : `<p>${empty}</p>`;
+  const progress = t => t.status === '完了' ? 100 : t.status === '確認待ち' ? 90 : t.status === '進行中' ? (Number(t.progress) || 10) : 0;
+  const s = OS.session();
+  if (s) $('hello').textContent = `${s.name} さん、こんにちは`;
+
+  async function card(ids, fn) {
+    try { await fn(); } catch (e) { ids.forEach(id => { $(id).textContent = e.message; }); }
+  }
+
+  function load() {
+    card(['mtg'], async () => {
+      const items = await OS.api('mtgUpcoming');
+      $('mtg').className = '';
+      $('mtg').innerHTML = list(items.map(m => `<li><b>${esc(m.title)}</b><small>${day(m.start)} ${hm.format(new Date(m.start))}〜${hm.format(new Date(m.end))}</small>${/^https:\/\//.test(m.meet) ? `　<a href="${esc(m.meet)}" target="_blank" rel="noopener">Meet</a>` : ''}</li>`), '社内OSから作った予定はまだありません。');
+    });
+    card(['tasks', 'projects'], async () => {
+      const snap = await OS.api('load');
+      const names = new Map(snap.projects.map(p => [p.id, p.name]));
+      const mine = snap.tasks.filter(t => t.status !== '完了' && names.has(t.projectId) && String(t.assignee).split(',').includes(snap.me))
+        .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+      $('tasks').className = '';
+      $('tasks').innerHTML = list(mine.slice(0, 6).map(t => `<li><b>${esc(t.title)}</b><small>${esc(names.get(t.projectId))}・${esc(t.status)}${t.due ? `・期限 ${day(t.due)}` : ''}</small>${t.due && t.due < today ? ' <small class="warn">期限超過</small>' : ''}</li>`), '担当のタスクはありません。')
+        + (mine.length > 6 ? `<p class="note">ほか ${mine.length - 6} 件</p>` : '');
+      const active = snap.projects.filter(p => p.state === '進行中').map(p => {
+        const ts = snap.tasks.filter(t => t.projectId === p.id);
+        return { name: p.name, due: p.due, rate: ts.length ? Math.round(ts.reduce((a, t) => a + progress(t), 0) / ts.length) : 0 };
+      }).filter(p => p.rate < 100);
+      $('projects').className = '';
+      $('projects').innerHTML = list(active.map(p => `<li><b>${esc(p.name)}</b><small>${p.rate}%${p.due ? `・期限 ${day(p.due)}` : ''}</small><div class="bar"><i style="width:${p.rate}%"></i></div></li>`), '進行中のプロジェクトはありません。');
+    });
+    card(['notes'], async () => {
+      const res = await OS.api('meetings');
+      $('notes').className = '';
+      $('notes').innerHTML = list(res.meetings.slice(0, 3).map(m => `<li><b>${esc(m.headline || m.title)}</b><small>${day(m.start)}・${esc(m.title)}</small></li>`), '議事録はまだありません。');
+    });
+  }
+  if (s) load();
+})();
+</script>
+</body>
+</html>
