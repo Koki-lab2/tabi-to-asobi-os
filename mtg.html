@@ -50,7 +50,8 @@ pre{background:var(--card);border:1px solid var(--line);padding:12px;border-radi
 <main>
 <div>
 <h1>MTG調整</h1>
-<p class="lead">期間を選ぶと、メンバー全員が空いている日と時間が青で出ます。マスを押して時間を決めたら、そのままGoogleカレンダーの招待を送れます。終日予定は空きの判定に入れていません。予定の名前や中身は表示しません。</p>
+<p class="lead">期間を選ぶと、メンバー全員が空いている日と時間が青で出ます。マスを押して時間を決めたら、そのままGoogleカレンダーの招待を送れます。予定の名前や中身は表示しません。</p>
+  <p class="note">ばやし・トミーは、予定の入っていない時間を空きとして数えます（終日予定は数えません）。ほかの人は、タイトルに「空き」と書いた予定の時間だけが空きで、この期間に「空き」がない人は「空き未入力」として○×の判定に含めません。</p>
   <div class="controls">
     <div><label for="start">開始日</label><input type="date" id="start"></div>
     <div><label for="days">期間</label><select id="days"><option value="3">3日</option><option value="7" selected>7日</option><option value="10">10日</option><option value="14">14日</option></select></div>
@@ -69,8 +70,8 @@ pre{background:var(--card);border:1px solid var(--line);padding:12px;border-radi
   <div class="legend">
     <span><i style="background:var(--blue)"></i>全員空き</span>
     <span><i style="background:var(--free);border:1px solid var(--busy)"></i>空き</span>
-    <span><i style="background:var(--busy)"></i>予定あり</span>
-    <span><i style="background:repeating-linear-gradient(45deg,var(--mute) 0 2px,transparent 2px 4px)"></i>カレンダー未共有</span>
+    <span><i style="background:var(--busy)"></i>空いていない</span>
+    <span><i style="background:repeating-linear-gradient(45deg,var(--mute) 0 2px,transparent 2px 4px)"></i>まだ分からない（未共有・空き未入力）</span>
   </div>
   <p class="note" style="margin-top:8px">1マスは10分です。マスを押すと、その時間から「MTGの長さ」分で下の招待フォームに入ります。開始と終了は10分刻みで変えられます。</p>
 </div>
@@ -109,14 +110,13 @@ pre{background:var(--card);border:1px solid var(--line);padding:12px;border-radi
 
 <div class="panel">
 <details>
-  <summary>未共有のメンバーにお願いすること</summary>
-  <p>斜線の人は、<span class="ownerName">管理者</span>さんに予定の「時間枠だけ」を共有してもらうと空きが見えるようになります。予定の中身は見えません。共有されれば次に調べたときから自動で反映されます。</p>
+  <summary>メンバーにお願いすること</summary>
+  <p>ばやし・トミー以外の人は、次の2つをすると空きが出るようになります。</p>
   <ol>
-    <li>パソコンのブラウザでGoogleカレンダーを開く（スマホのアプリからは設定できません）</li>
-    <li>左の「マイカレンダー」で自分のカレンダーの「︙」→「設定と共有」</li>
-    <li>「特定のユーザーまたはグループと共有する」→「ユーザーやグループを追加」</li>
-    <li><span class="ownerName">管理者</span>さんのアドレスを入れて、権限は「予定の表示（時間枠のみ、詳細は非表示）」で送信</li>
+    <li>Googleカレンダーに、タイトルに「空き」と入れた予定を作る（スマホでできます。終日でも大丈夫です。公開設定は変えないでください）</li>
+    <li>パソコンのブラウザでGoogleカレンダーを開き、左の「マイカレンダー」で自分のカレンダーの「︙」→「設定と共有」→「特定のユーザーまたはグループと共有する」→ <span class="ownerName">管理者</span>さんのアドレスを追加し、権限は「予定の表示（すべての予定の詳細）」で送信（最初の1回だけ）</li>
   </ol>
+  <p class="note">この共有にすると、<span class="ownerName">管理者</span>さんはほかの予定の名前も見られます。この画面に出るのは時間だけです。</p>
   <p class="note">LINEに貼れる文面です。</p>
   <pre id="askText"></pre>
   <button type="button" id="copyAsk">文面をコピー</button> <span class="note" id="copied"></span>
@@ -138,7 +138,7 @@ const SLOT=10*60000;
 
 let members=[],owner='';
 const off=new Set(JSON.parse(localStorage.getItem('tta_os_mtg_off')||'[]')); // チェックを外した人
-let data={};        // email -> {state:'ok'|'hidden'|'error', busy:[[s,e]], src, err}
+let data={};        // email -> {state:'ok'|'hidden'|'nodetail'|'unmarked', busy:[[s,e]]}
 let range=null;     // {days:[Date], h0, h1}
 let selDay=null,selStart=null;
 let sending=false,requestId='';
@@ -151,13 +151,13 @@ $('ft0').value='';$('ft1').value='';
 const t=new Date();t.setDate(t.getDate()+1);$('start').value=ymd(t);
 
 function askText(){
-  $('askText').textContent=`カレンダーの空き確認を楽にしたいので、Googleカレンダーの予定を「時間枠のみ」で共有してもらえますか？予定の中身は見えない設定です。\n\nパソコンのGoogleカレンダー → 自分のカレンダーの「︙」→「設定と共有」→「特定のユーザーと共有」→ ${owner} を追加 → 権限「予定の表示（時間枠のみ、詳細は非表示）」`;
+  $('askText').textContent=`MTGの日程を合わせやすくしたいので、次の2つをお願いします。\n\n1. Googleカレンダーの空いている時間に、「空き」というタイトルの予定を入れる（スマホでOK）\n2. 最初の1回だけ、パソコンのGoogleカレンダー → 自分のカレンダーの「︙」→「設定と共有」→「特定のユーザーと共有」→ ${owner} を追加 → 権限「予定の表示（すべての予定の詳細）」\n\n※この共有にすると、ほかの予定の名前も ${owner} から見えるようになります。`;
 }
 $('copyAsk').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('askText').textContent);$('copied').textContent='コピーしました'}catch(e){$('copied').textContent='コピーできませんでした。文面を長押しで選んでください'}});
 
 function renderMembers(){
   $('memList').innerHTML=members.map(m=>{const st=data[m.email]?.state;
-    return `<label><input type="checkbox" value="${esc(m.email)}" ${off.has(m.email)?'':'checked'}><span>${esc(m.name)}　${st==='ok'?'<span class="tag y">見える</span>':st==='hidden'?'<span class="tag">未共有</span>':'<span class="tag">未確認</span>'}</span></label>`}).join('');
+    return `<label><input type="checkbox" value="${esc(m.email)}" ${off.has(m.email)?'':'checked'}><span>${esc(m.name)}　${st==='ok'?'<span class="tag y">見える</span>':st==='hidden'?'<span class="tag">未共有</span>':st==='nodetail'?'<span class="tag">詳細の共有が必要</span>':st==='unmarked'?'<span class="tag">空き未入力</span>':'<span class="tag">未確認</span>'}</span></label>`}).join('');
 }
 $('memList').addEventListener('change',e=>{if(e.target.checked)off.delete(e.target.value);else off.add(e.target.value);localStorage.setItem('tta_os_mtg_off',JSON.stringify([...off]));renderAll()});
 
@@ -180,7 +180,7 @@ function renderDays(){
     const st=ok?`全員OK ${Math.floor(inf.freeMin/60)}時間${inf.freeMin%60?inf.freeMin%60+'分':''}`:'全員そろう枠なし';
     const first=ok?`${hm(new Date(inf.starts[0]))}〜 から可`:'';
     return `<button type="button" class="day ${ok?'ok':'none'}" data-i="${i}" aria-pressed="${selDay===i}"><small>${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</small><b>${ok?'○':'×'}</b><span class="st">${st}</span><small>${first}</small></button>`}).join('');
-  if(hidden>0&&v>0)$('dayStrip').insertAdjacentHTML('beforeend',`<p class="note" style="grid-column:1/-1">○×は予定が見える${v}人で判定しています。未共有の${hidden}人は含まれていません。</p>`);
+  if(hidden>0&&v>0)$('dayStrip').insertAdjacentHTML('beforeend',`<p class="note" style="grid-column:1/-1">○×は予定が見える${v}人で判定しています。未共有・空き未入力の${hidden}人は含まれていません。</p>`);
 }
 $('dayStrip').addEventListener('click',e=>{const b=e.target.closest('.day');if(!b)return;selDay=+b.dataset.i;renderDays();renderGrid();$('gridPanel').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
 
@@ -193,7 +193,7 @@ function renderGrid(){
   const head='<thead><tr><th class="who"></th>'+grp.map(g=>`<th colspan="${g.n}">${g.h}時</th>`).join('')+'</tr></thead>';
   const inSel=s=>selStart!=null&&s>=selStart&&s<selStart+dur;
   const allRow='<tr><th class="who">全員</th>'+cs.map(s=>{const f=allFree(s,s+SLOT);return `<td class="c ${f?'all':''} ${inSel(s)?'sel':''}" data-s="${s}" title="${hm(new Date(s))}"></td>`}).join('')+'</tr>';
-  const rows=active().map(m=>{const st=data[m.email]?.state;return `<tr><th class="who">${esc(m.name)}${st==='hidden'?' <small class="note">未共有</small>':st==='error'?' <small class="note">読めず</small>':''}</th>`+cs.map(s=>{const f=isFree(m.email,s,s+SLOT);const cl=f===null?'u':f?'':'b';return `<td class="c ${cl} ${inSel(s)?'sel':''}" data-s="${s}" title="${hm(new Date(s))}"></td>`}).join('')+'</tr>'}).join('');
+  const rows=active().map(m=>{const st=data[m.email]?.state;return `<tr><th class="who">${esc(m.name)}${st==='hidden'?' <small class="note">未共有</small>':st==='nodetail'?' <small class="note">詳細未共有</small>':st==='unmarked'?' <small class="note">空き未入力</small>':''}</th>`+cs.map(s=>{const f=isFree(m.email,s,s+SLOT);const cl=f===null?'u':f?'':'b';return `<td class="c ${cl} ${inSel(s)?'sel':''}" data-s="${s}" title="${hm(new Date(s))}"></td>`}).join('')+'</tr>'}).join('');
   $('grid').innerHTML=head+'<tbody>'+allRow+rows+'</tbody>';
 }
 $('grid').addEventListener('click',e=>{const c=e.target.closest('td.c');if(!c)return;selStart=+c.dataset.s;const dur=+$('dur').value*60000;const s=new Date(selStart),en=new Date(selStart+dur);$('fdate').value=ymd(s);$('ft0').value=hm(s);$('ft1').value=hm(en);renderGrid();renderForm();$('formPanel').hidden=false});
@@ -209,7 +209,7 @@ function renderForm(){
 function checkClash(){
   const t=formTimes();if(!t){$('clash').textContent=($('fdate').value&&$('ft0').value&&$('ft1').value)?'終了は開始より後にしてください。':'';return}
   const busy=visible().filter(m=>isFree(m.email,t.s,t.e)===false).map(m=>m.name);
-  $('clash').textContent=busy.length?`この時間は ${busy.join('、')} に予定があります。`:'';
+  $('clash').textContent=busy.length?`この時間は ${busy.join('、')} が空いていません。`:'';
 }
 ['fdate','ft0','ft1'].forEach(id=>$(id).addEventListener('change',()=>{const t=formTimes();selStart=t?t.s:null;checkClash();renderGrid();$('confirm').hidden=true}));
 $('invitees').addEventListener('change',()=>{$('confirm').hidden=true});
@@ -254,8 +254,10 @@ async function loadAll(){
     data={};r.people.forEach(p=>data[p.id]={state:p.state,busy:p.busy});
     const days=[];for(let i=0;i<n;i++)days.push(new Date(s.getFullYear(),s.getMonth(),s.getDate()+i));
     range={days,h0,h1};if(selDay==null||selDay>=n)selDay=null;
-    const list=active(),v=list.filter(m=>data[m.email].state==='ok').length,hid=list.length-v;
-    $('status').textContent=`${hm(new Date(r.at))} 時点の予定です。${list.length}人中${v}人の予定が見えています。`+(hid?`${hid}人はカレンダーが未共有です（下の「未共有のメンバーにお願いすること」）。`:'');
+    const list=active(),v=list.filter(m=>data[m.email].state==='ok').length;
+    const none=list.filter(m=>data[m.email].state==='unmarked').map(m=>m.name),hid=list.length-v-none.length;
+    $('status').textContent=`${hm(new Date(r.at))} 時点の予定です。${list.length}人中${v}人の予定が見えています。`+(hid?`${hid}人はカレンダーが読めません（下の「メンバーにお願いすること」）。`:'');
+    if(none.length)$('status').textContent+=`${none.join('、')} はこの期間の「空き」が未入力です。`;
     const o=members.find(m=>m.email===owner);document.querySelectorAll('.ownerName').forEach(e=>e.textContent=o?o.name:'管理者');
     askText();renderAll();
   }catch(e){$('status').textContent=e.message}
